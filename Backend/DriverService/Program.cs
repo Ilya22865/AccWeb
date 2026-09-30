@@ -2,17 +2,14 @@ using System.Text.Json.Serialization;
 using DriverService.Data;
 using DriverService.Services;
 using Microsoft.EntityFrameworkCore;
-using Shared.RabbitMq;
+using Shared.Kafka;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddSingleton<RabbitMqConnection>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<RabbitMqConnection>());
+builder.Services.AddSingleton<KafkaConnection>();
 builder.Services.AddHostedService<UserRegisteredConsumer>();
 
 builder.Services.AddControllers()
@@ -43,7 +40,5 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowFrontend");
-app.UseAuthentication();
-app.UseAuthorization();
 app.MapControllers();
 app.Run();

@@ -1,75 +1,81 @@
-using System.Text;
 using System.Text.Json;
+using Confluent.Kafka;
 using DriverService.Data;
 using DriverService.Models;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 using Shared.Events;
-using Shared.RabbitMq;
+using Shared.Kafka;
 
 namespace DriverService.Services;
 
+/// <summary>
+/// Слушает топик user.registered и создаёт профиль пилота (Driver)
+/// для каждого зарегистрированного пользователя.
+/// </summary>
 public class UserRegisteredConsumer : BackgroundService
 {
-    private readonly RabbitMqConnection _mq;
+    private readonly KafkaConnection _kafka;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<UserRegisteredConsumer> _logger;
 
     public UserRegisteredConsumer(
-        RabbitMqConnection mq,
+        KafkaConnection kafka,
         IServiceScopeFactory scopeFactory,
         ILogger<UserRegisteredConsumer> logger)
     {
-        _mq = mq;
+        _kafka = kafka;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var channel = await _mq.Connection.CreateChannelAsync(cancellationToken: stoppingToken);
-        await channel.ExchangeDeclareAsync("user.events", ExchangeType.Topic, durable: true, cancellationToken: stoppingToken);
+        await _kafka.EnsureTopicExistsAsync(KafkaTopics.UserRegistered, ct: stoppingToken);
 
-        var queueName = (await channel.QueueDeclareAsync(
-            queue: "driver-service.user-registered",
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            cancellationToken: stoppingToken
-        )).QueueName;
+        using var consumer = _kafka.CreateConsumer("driver-service.user-registered");
+        consumer.Subscribe(KafkaTopics.UserRegistered);
 
-        await channel.QueueBindAsync(queueName, "user.events", "user.registered", cancellationToken: stoppingToken);
-
-        var consumer = new AsyncEventingBasicConsumer(channel);
-        consumer.ReceivedAsync += async (_, ea) =>
+        // Kafka сама умеет переподключаться к брокеру, поэтому просто крутимся,
+        // пока хост не остановится.
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var body = Encoding.UTF8.GetString(ea.Body.ToArray());
-                var @event = JsonSerializer.Deserialize<UserRegisteredEvent>(body)
-                    ?? throw new Exception("Failed to deserialize event");
+                var result = consumer.Consume(TimeSpan.FromSeconds(1));
+                if (result is null || result.IsPartitionEOF)
+                    continue;
 
-                using var scope = _scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await HandleAsync(result.Message.Value, stoppingToken);
 
-                db.Drivers.Add(new Driver
-                {
-                    AuthUserId = @event.AuthUserId,
-                    FullName = @event.FullName
-                });
-                await db.SaveChangesAsync(stoppingToken);
-
-                await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
+                // Коммитим оффсет только после успешной обработки (at-least-once).
+                consumer.Commit(result);
+            }
+            catch (ConsumeException ex)
+            {
+                _logger.LogError(ex, "Ошибка Kafka при чтении топика {Topic}", KafkaTopics.UserRegistered);
+                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to process UserRegistered event");
-                await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
+                _logger.LogError(ex, "Не удалось обработать сообщение user.registered");
             }
-        };
+        }
 
-        await channel.BasicConsumeAsync(queueName, autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
+        consumer.Close();
+    }
 
-        await Task.Delay(Timeout.Infinite, stoppingToken);
+    private async Task HandleAsync(string body, CancellationToken ct)
+    {
+        var @event = JsonSerializer.Deserialize<UserRegisteredEvent>(body)
+            ?? throw new Exception("Failed to deserialize event");
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        db.Drivers.Add(new Driver
+        {
+            AuthUserId = @event.AuthUserId,
+            FullName = @event.FullName
+        });
+        await db.SaveChangesAsync(ct);
     }
 }

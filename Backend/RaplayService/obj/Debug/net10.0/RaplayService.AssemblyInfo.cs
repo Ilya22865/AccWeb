@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RaplayService")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+aaff5b7968bb89899af6c408346956ea27a60d1a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fb936d5d42e69973c6e5c0607fc2eb8c7bf9b903")]
 [assembly: System.Reflection.AssemblyProductAttribute("RaplayService")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RaplayService")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

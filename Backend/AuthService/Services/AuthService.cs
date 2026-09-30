@@ -97,8 +97,7 @@ public class AuthService : IAuthService
         if (await _context.Users.AnyAsync(u => u.Email == registerDto.Email))
             throw new Exception("User already exists");
 
-        string? apiKey = _configuration["Hunter:ApiKey"];
-        bool isValidEmail = await _emailValidator.IsValid(registerDto.Email, apiKey ?? "");
+        bool isValidEmail = await _emailValidator.IsValid(registerDto.Email);
         if (!isValidEmail)
             throw new Exception("Invalid email");
 
@@ -111,8 +110,6 @@ public class AuthService : IAuthService
         };
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-        if(user.Id == 1) user.Role = UserRole.Admin;
         await _context.SaveChangesAsync();
 
         var token = await _tokenGenerator.GenerateTokenAsync(user.Id, user.Email, user.FullName, user.Role);

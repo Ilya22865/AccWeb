@@ -6,4 +6,12 @@ namespace DriverService.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Driver> Drivers => Set<Driver>();
+  
+    protected override void OnModelCreating(ModelBuilder modelBuilder) {
+      base.OnModelCreating(modelBuilder);
+
+      modelBuilder.Entity<Driver>()
+        .HasIndex(d => d.AuthUserId)
+        .IsUnique();
+    }
 }

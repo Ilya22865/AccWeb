@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "/home/user/AssettoCorsaWeb/Backend/DriverService/DriverService.csproj": {}
+    "/home/user/Projects/AccWeb/Backend/DriverService/DriverService.csproj": {}
   },
   "projects": {
-    "/home/user/AssettoCorsaWeb/Backend/DriverService/DriverService.csproj": {
+    "/home/user/Projects/AccWeb/Backend/DriverService/DriverService.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/user/AssettoCorsaWeb/Backend/DriverService/DriverService.csproj",
+        "projectUniqueName": "/home/user/Projects/AccWeb/Backend/DriverService/DriverService.csproj",
         "projectName": "DriverService",
-        "projectPath": "/home/user/AssettoCorsaWeb/Backend/DriverService/DriverService.csproj",
+        "projectPath": "/home/user/Projects/AccWeb/Backend/DriverService/DriverService.csproj",
         "packagesPath": "/home/user/.nuget/packages/",
-        "outputPath": "/home/user/AssettoCorsaWeb/Backend/DriverService/obj/",
+        "outputPath": "/home/user/Projects/AccWeb/Backend/DriverService/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/user/.nuget/NuGet/NuGet.Config"
@@ -20,15 +20,14 @@
           "net10.0"
         ],
         "sources": {
-          "/usr/share/dotnet/library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
           "net10.0": {
             "targetAlias": "net10.0",
             "projectReferences": {
-              "/home/user/AssettoCorsaWeb/Backend/Shared/Shared.csproj": {
-                "projectPath": "/home/user/AssettoCorsaWeb/Backend/Shared/Shared.csproj"
+              "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj": {
+                "projectPath": "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj"
               }
             }
           }
@@ -63,9 +62,9 @@
               "target": "Package",
               "version": "[9.0.14, )"
             },
-            "Pomelo.EntityFrameworkCore.MySql": {
+            "Npgsql.EntityFrameworkCore.PostgreSQL": {
               "target": "Package",
-              "version": "[9.0.0, )"
+              "version": "[9.0.4, )"
             },
             "Swashbuckle.AspNetCore": {
               "target": "Package",
@@ -91,7 +90,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.109/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.112/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",
@@ -509,14 +508,14 @@
         }
       }
     },
-    "/home/user/AssettoCorsaWeb/Backend/Shared/Shared.csproj": {
+    "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/user/AssettoCorsaWeb/Backend/Shared/Shared.csproj",
+        "projectUniqueName": "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj",
         "projectName": "Shared",
-        "projectPath": "/home/user/AssettoCorsaWeb/Backend/Shared/Shared.csproj",
+        "projectPath": "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj",
         "packagesPath": "/home/user/.nuget/packages/",
-        "outputPath": "/home/user/AssettoCorsaWeb/Backend/Shared/obj/",
+        "outputPath": "/home/user/Projects/AccWeb/Backend/Shared/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/user/.nuget/NuGet/NuGet.Config"
@@ -525,7 +524,6 @@
           "net10.0"
         ],
         "sources": {
-          "/usr/share/dotnet/library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -550,9 +548,9 @@
         "net10.0": {
           "targetAlias": "net10.0",
           "dependencies": {
-            "RabbitMQ.Client": {
+            "Confluent.Kafka": {
               "target": "Package",
-              "version": "[7.2.1, )"
+              "version": "[2.15.1, )"
             }
           },
           "imports": [
@@ -574,7 +572,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.109/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.112/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",

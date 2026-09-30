@@ -1,37 +1,37 @@
-using System.Text;
 using System.Text.Json;
-using RabbitMQ.Client;
-using Shared.RabbitMq;
+using Confluent.Kafka;
 using Shared.Events;
+using Shared.Kafka;
 
 namespace AuthService.Services;
 
 public class EventPublisher : IEventPublisher
 {
-    private readonly IChannel _channel;
+    private readonly IProducer<Null, string> _producer;
+    private readonly ILogger<EventPublisher> _logger;
 
-    public EventPublisher(RabbitMqConnection mq)
+    public EventPublisher(KafkaConnection kafka, ILogger<EventPublisher> logger)
     {
-        _channel = mq.Connection.CreateChannelAsync().GetAwaiter().GetResult();
-        _channel.ExchangeDeclareAsync("user.events", ExchangeType.Topic, durable: true).GetAwaiter().GetResult();
+        _producer = kafka.CreateProducer();
+        _logger = logger;
     }
 
     public async Task PublishUserRegisteredAsync(UserRegisteredEvent @event)
     {
-        var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(@event));
-
-        var props = new BasicProperties
+        var message = new Message<Null, string>
         {
-            Persistent = true,
-            ContentType = "application/json"
+            Value = JsonSerializer.Serialize(@event)
         };
 
-        await _channel.BasicPublishAsync(
-            exchange: "user.events",
-            routingKey: "user.registered",
-            mandatory: true,
-            basicProperties: props,
-            body: body
-        );
+        var deliveryResult = await _producer.ProduceAsync(KafkaTopics.UserRegistered, message);
+
+        if (deliveryResult.Status != PersistenceStatus.Persisted)
+        {
+            _logger.LogWarning("Событие не сохранено брокером: {Status}", deliveryResult.Status);
+            return;
+        }
+
+        _logger.LogInformation("Опубликовано событие {Topic} для пользователя {AuthUserId}",
+            KafkaTopics.UserRegistered, @event.AuthUserId);
     }
 }

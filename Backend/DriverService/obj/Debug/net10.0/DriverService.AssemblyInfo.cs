@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DriverService")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+aaff5b7968bb89899af6c408346956ea27a60d1a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1dc00bd97bc579852def872b41fef232bef478df")]
 [assembly: System.Reflection.AssemblyProductAttribute("DriverService")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DriverService")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

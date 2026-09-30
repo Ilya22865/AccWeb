@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "4I15kLlLY8U=",
+  "success": true,
+  "projectFilePath": "/home/user/Projects/AccWeb/Backend/Shared/Shared.csproj",
+  "expectedPackageFiles": [
+    "/home/user/.nuget/packages/confluent.kafka/2.15.1/confluent.kafka.2.15.1.nupkg.sha512",
+    "/home/user/.nuget/packages/librdkafka.redist/2.15.1/librdkafka.redist.2.15.1.nupkg.sha512"
+  ],
+  "logs": []
+}

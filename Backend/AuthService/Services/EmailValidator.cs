@@ -3,9 +3,12 @@ using System.Text.Json;
 namespace AuthService.Services {
     public class EmailValidator : IEmailValidator {
         private static readonly HttpClient _httpClient = new HttpClient();
-
-        public async Task<bool> IsValid(string email, string apiKey) {
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<EmailValidator> _logger;
+        public async Task<bool> IsValid(string email) {
             try {
+                var apiKey = _configuration["Hunter:apiKey"];
+                if(string.IsNullOrEmpty(apiKey)) return true;
                 var url = $"https://api.hunter.io/v2/email-verifier?email={Uri.EscapeDataString(email)}&api_key={apiKey}";
                 using var response = await _httpClient.GetAsync(url);
 
@@ -20,7 +23,10 @@ namespace AuthService.Services {
 
                 return false;
             }
-            catch { return false; }
+            catch { 
+              _logger.LogWarning("Email validation failed");
+              return true;
+            }
         }
     }
 }

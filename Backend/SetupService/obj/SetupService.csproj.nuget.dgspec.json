@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "/home/user/AssettoCorsaWeb/Backend/SetupService/SetupService.csproj": {}
+    "/home/user/Projects/AccWeb/Backend/SetupService/SetupService.csproj": {}
   },
   "projects": {
-    "/home/user/AssettoCorsaWeb/Backend/SetupService/SetupService.csproj": {
+    "/home/user/Projects/AccWeb/Backend/SetupService/SetupService.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/user/AssettoCorsaWeb/Backend/SetupService/SetupService.csproj",
+        "projectUniqueName": "/home/user/Projects/AccWeb/Backend/SetupService/SetupService.csproj",
         "projectName": "SetupService",
-        "projectPath": "/home/user/AssettoCorsaWeb/Backend/SetupService/SetupService.csproj",
+        "projectPath": "/home/user/Projects/AccWeb/Backend/SetupService/SetupService.csproj",
         "packagesPath": "/home/user/.nuget/packages/",
-        "outputPath": "/home/user/AssettoCorsaWeb/Backend/SetupService/obj/",
+        "outputPath": "/home/user/Projects/AccWeb/Backend/SetupService/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/user/.nuget/NuGet/NuGet.Config"
@@ -20,7 +20,6 @@
           "net10.0"
         ],
         "sources": {
-          "/usr/share/dotnet/library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -54,12 +53,14 @@
               "version": "[9.0.14, )"
             },
             "Microsoft.EntityFrameworkCore.Design": {
+              "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
+              "suppressParent": "All",
               "target": "Package",
               "version": "[9.0.14, )"
             },
-            "Pomelo.EntityFrameworkCore.MySql": {
+            "Npgsql.EntityFrameworkCore.PostgreSQL": {
               "target": "Package",
-              "version": "[9.0.0, )"
+              "version": "[9.0.4, )"
             },
             "Swashbuckle.AspNetCore": {
               "target": "Package",
@@ -85,7 +86,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.109/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/usr/share/dotnet/sdk/10.0.112/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",
