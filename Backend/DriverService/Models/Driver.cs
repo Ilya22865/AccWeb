@@ -1,12 +1,41 @@
+using System.ComponentModel.DataAnnotations.Schema;
 namespace DriverService.Models;
 
+public enum DriverRank {
+  Rookie,
+  Iron,
+  Bronze,
+  Silver,
+  Gold
+}
 public class Driver
 {
+    public const int DefaultRating = 500;
+    public const int RookieRacesThreshold = 10;
+
     public int Id { get; set; }
     public int AuthUserId { get; set; }
     public string FullName { get; set; } = null!;
     public string? Country { get; set; }
     public string? Bio { get; set; }
     public string? AvatarUrl { get; set; }
+    public int Rating { get; set; } = DefaultRating;
+    [NotMapped]
+    public DriverRank Rank => CalculateRank(Rating, RacesCount);
+    public int RacesCount { get; set; }
+    public int WinsCount { get; set; }
+    public int TopTenCount { get; set; }
+    public int PodiumsCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    private static DriverRank CalculateRank(int rating, int racesCount) {
+     if(racesCount < RookieRacesThreshold)
+       return DriverRank.Rookie;
+        return rating switch {
+        >=2500 => DriverRank.Gold,
+        >=1500 => DriverRank.Silver,
+        >=500 => DriverRank.Bronze,
+        _ => DriverRank.Iron
+      };
+    }
 }
