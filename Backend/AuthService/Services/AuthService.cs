@@ -3,6 +3,7 @@ using AuthService.Data;
 using AuthService.DTO.Auth;
 using AuthService.Models;
 using Microsoft.EntityFrameworkCore;
+using Shared.Events;
 
 namespace AuthService.Services;
 
@@ -111,6 +112,9 @@ public class AuthService : IAuthService
 
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
+
+        await _eventPublisher.PublishUserRegisteredAsync(
+            new UserRegisteredEvent(user.Id, user.FullName, user.Email));
 
         var token = await _tokenGenerator.GenerateTokenAsync(user.Id, user.Email, user.FullName, user.Role);
 

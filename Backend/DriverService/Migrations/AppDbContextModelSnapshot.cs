@@ -49,6 +49,23 @@ namespace DriverService.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("PodiumsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RacesCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(500);
+
+                    b.Property<int>("TopTenCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WinsCount")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AuthUserId")

@@ -32,7 +32,7 @@ public class Driver
      if(racesCount < RookieRacesThreshold)
        return DriverRank.Rookie;
         return rating switch {
-        >=2500 => DriverRank.Gold,
+        >=3000 => DriverRank.Gold,
         >=1500 => DriverRank.Silver,
         >=500 => DriverRank.Bronze,
         _ => DriverRank.Iron
