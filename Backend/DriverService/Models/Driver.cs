@@ -1,13 +1,16 @@
 using System.ComponentModel.DataAnnotations.Schema;
+
 namespace DriverService.Models;
 
-public enum DriverRank {
-  Rookie,
-  Iron,
-  Bronze,
-  Silver,
-  Gold
+public enum DriverRank
+{
+    Rookie,
+    Iron,
+    Bronze,
+    Silver,
+    Gold,
 }
+
 public class Driver
 {
     public const int DefaultRating = 500;
@@ -15,11 +18,15 @@ public class Driver
 
     public int Id { get; set; }
     public int AuthUserId { get; set; }
-    public string FullName { get; set; } = null!;
+    public string SteamId { get; set; } = null!;
+    public string NickName { get; set; } = null!;
+
+    /// <summary>Реальное имя (Имя Фамилия). Вводит пользователь, Steam его не знает.</summary>
+    public string? FullName { get; set; }
     public string? Country { get; set; }
-    public string? Bio { get; set; }
     public string? AvatarUrl { get; set; }
     public int Rating { get; set; } = DefaultRating;
+
     [NotMapped]
     public DriverRank Rank => CalculateRank(Rating, RacesCount);
     public int RacesCount { get; set; }
@@ -28,14 +35,16 @@ public class Driver
     public int PodiumsCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    private static DriverRank CalculateRank(int rating, int racesCount) {
-     if(racesCount < RookieRacesThreshold)
-       return DriverRank.Rookie;
-        return rating switch {
-        >=3000 => DriverRank.Gold,
-        >=1500 => DriverRank.Silver,
-        >=500 => DriverRank.Bronze,
-        _ => DriverRank.Iron
-      };
+    private static DriverRank CalculateRank(int rating, int racesCount)
+    {
+        if (racesCount < RookieRacesThreshold)
+            return DriverRank.Rookie;
+        return rating switch
+        {
+            >= 3000 => DriverRank.Gold,
+            >= 1500 => DriverRank.Silver,
+            >= 500 => DriverRank.Bronze,
+            _ => DriverRank.Iron,
+        };
     }
 }

@@ -36,9 +36,6 @@ namespace DriverService.Migrations
                     b.Property<string>("AvatarUrl")
                         .HasColumnType("text");
 
-                    b.Property<string>("Bio")
-                        .HasColumnType("text");
-
                     b.Property<string>("Country")
                         .HasColumnType("text");
 
@@ -46,6 +43,9 @@ namespace DriverService.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("FullName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NickName")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -60,6 +60,10 @@ namespace DriverService.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(500);
 
+                    b.Property<string>("SteamId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("TopTenCount")
                         .HasColumnType("integer");
 
@@ -69,6 +73,9 @@ namespace DriverService.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AuthUserId")
+                        .IsUnique();
+
+                    b.HasIndex("SteamId")
                         .IsUnique();
 
                     b.ToTable("Drivers");

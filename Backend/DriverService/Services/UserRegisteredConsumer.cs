@@ -74,7 +74,9 @@ public class UserRegisteredConsumer : BackgroundService
         db.Drivers.Add(new Driver
         {
             AuthUserId = @event.AuthUserId,
-            FullName = @event.FullName
+            SteamId = @event.SteamId,
+            NickName = @event.NickName,
+            AvatarUrl = @event.AvatarUrl
         });
         await db.SaveChangesAsync(ct);
     }

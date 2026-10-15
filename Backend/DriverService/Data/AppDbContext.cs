@@ -14,6 +14,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         .HasIndex(d => d.AuthUserId)
         .IsUnique();
       modelBuilder.Entity<Driver>()
+        .HasIndex(d => d.SteamId)
+        .IsUnique();
+      modelBuilder.Entity<Driver>()
         .Property(d => d.Rating)
         .HasDefaultValue(Driver.DefaultRating);
 
