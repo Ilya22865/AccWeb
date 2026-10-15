@@ -4,7 +4,6 @@ namespace AuthService.Services;
 
 public interface IAuthService
 {
-    Task<LoginResponse> LoginAsync(LoginDto loginDto);
-    Task<RegisterResponse> RegisterAsync(RegisterDto registerDto);
+    Task<LoginResponse> LoginWithSteamAsync(SteamProfile profile);
     Task<RefreshTokenResponse> RefreshAsync(RefreshTokenRequest request);
 }

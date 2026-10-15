@@ -1,4 +1,3 @@
-using AuthService.Data;
 using AuthService.DTO.Auth;
 using AuthService.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -10,43 +9,48 @@ namespace AuthService.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly ISteamAuthService _steamAuthService;
 
-        public AuthController(IAuthService authService)
+        public AuthController(IAuthService authService, ISteamAuthService steamAuthService)
         {
             _authService = authService;
+            _steamAuthService = steamAuthService;
         }
+
         [HttpPost("refresh")]
         public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request)
         {
-            try {
+            try
+            {
                 var result = await _authService.RefreshAsync(request);
                 return Ok(result);
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 return BadRequest(new { message = ex.Message });
             }
         }
 
-        [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
+        [HttpGet("steam/login")]
+        public IActionResult SteamLogin()
         {
-            try {
-                var result = await _authService.LoginAsync(loginDto);
-                return Ok(result);
-            }
-            catch (Exception ex) {
-                return BadRequest(new { message = ex.Message });
-            }
+            return Redirect(_steamAuthService.BuildLoginUrl());
         }
 
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterDto registerDto)
+        [HttpGet("steam/callback")]
+        public async Task<IActionResult> SteamCallback()
         {
-            try {
-                var result = await _authService.RegisterAsync(registerDto);
+            var profile = await _steamAuthService.ValidateCallbackAsync(Request.Query);
+            if (profile is null)
+                return BadRequest(new { message = "Steam OpenID validation failed" });
+
+            try
+            {
+                var result = await _authService.LoginWithSteamAsync(profile);
                 return Ok(result);
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 return BadRequest(new { message = ex.Message });
             }
         }

@@ -8,4 +8,10 @@ public static class KafkaTopics
     /// читается DriverService (создаёт профиль пилота).
     /// </summary>
     public const string UserRegistered = "user.registered";
+
+    /// <summary>
+    /// Публикуется AuthService при входе, если Steam-ник/аватар изменились.
+    /// Читается DriverService (синхронизирует ник/аватар в профиле пилота).
+    /// </summary>
+    public const string UserUpdated = "user.updated";
 }

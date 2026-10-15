@@ -2,16 +2,18 @@ namespace AuthService.Models
 {
     public enum UserRole
     {
-        Admin,
-        User
+        // Явные значения: User = 0 — безопасный дефолт (default(UserRole) не должен быть Admin).
+        User = 0,
+        Admin = 1,
     }
 
     public class User
     {
         public int Id { get; set; }
-        public string Email { get; set; } = null!;
-        public string FullName { get; set; } = null!;
-        public string PasswordHash { get; set; } = null!;
+        public string SteamId { get; set; } = null!;
+        public string NickName { get; set; } = null!;
+        public string? AvatarUrl { get; set; }
+        public string? Email { get; set; }
         public UserRole Role { get; set; }
     }
 }

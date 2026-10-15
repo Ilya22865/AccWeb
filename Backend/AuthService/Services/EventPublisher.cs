@@ -18,12 +18,19 @@ public class EventPublisher : IEventPublisher
 
     public async Task PublishUserRegisteredAsync(UserRegisteredEvent @event)
     {
-        var message = new Message<Null, string>
-        {
-            Value = JsonSerializer.Serialize(@event)
-        };
+        await PublishAsync(KafkaTopics.UserRegistered, @event, @event.AuthUserId);
+    }
 
-        var deliveryResult = await _producer.ProduceAsync(KafkaTopics.UserRegistered, message);
+    public async Task PublishUserUpdatedAsync(UserUpdatedEvent @event)
+    {
+        await PublishAsync(KafkaTopics.UserUpdated, @event, @event.AuthUserId);
+    }
+
+    private async Task PublishAsync<T>(string topic, T @event, int authUserId)
+    {
+        var message = new Message<Null, string> { Value = JsonSerializer.Serialize(@event) };
+
+        var deliveryResult = await _producer.ProduceAsync(topic, message);
 
         if (deliveryResult.Status != PersistenceStatus.Persisted)
         {
@@ -31,7 +38,10 @@ public class EventPublisher : IEventPublisher
             return;
         }
 
-        _logger.LogInformation("Опубликовано событие {Topic} для пользователя {AuthUserId}",
-            KafkaTopics.UserRegistered, @event.AuthUserId);
+        _logger.LogInformation(
+            "Опубликовано событие {Topic} для пользователя {AuthUserId}",
+            topic,
+            authUserId
+        );
     }
 }

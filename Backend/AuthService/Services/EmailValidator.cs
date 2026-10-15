@@ -5,6 +5,12 @@ namespace AuthService.Services {
         private static readonly HttpClient _httpClient = new HttpClient();
         private readonly IConfiguration _configuration;
         private readonly ILogger<EmailValidator> _logger;
+
+        public EmailValidator(IConfiguration configuration, ILogger<EmailValidator> logger) {
+            _configuration = configuration;
+            _logger = logger;
+        }
+
         public async Task<bool> IsValid(string email) {
             try {
                 var apiKey = _configuration["Hunter:apiKey"];

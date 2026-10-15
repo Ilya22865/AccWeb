@@ -4,6 +4,6 @@ namespace AuthService.Services
 {
     public interface ITokenGenerator
     {
-        Task<string> GenerateTokenAsync(int id, string email, string fullName, UserRole role);
+        Task<string> GenerateTokenAsync(int id, string steamId, string nickName, UserRole role);
     }
 }

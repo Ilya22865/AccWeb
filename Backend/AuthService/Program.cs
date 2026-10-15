@@ -5,17 +5,25 @@ using AuthService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Shared.Configuration;
 using Shared.Kafka;
 
 var builder = WebApplication.CreateBuilder(args);
 
+DotEnv.Load(builder.Configuration, "AUTH_CONNECTION_STRING");
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection не задан. Проверь AUTH_CONNECTION_STRING в .env.");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IAuthService, AuthService.Services.AuthService>();
 builder.Services.AddScoped<IEmailValidator, EmailValidator>();
 builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
 builder.Services.AddScoped<IEventPublisher, EventPublisher>();
+builder.Services.AddHttpClient<ISteamAuthService, SteamAuthService>();
 
 builder.Services.AddSingleton<KafkaConnection>();
 
@@ -26,7 +34,8 @@ var audience = jwtSettings["Audience"];
 
 if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(issuer) || string.IsNullOrEmpty(audience))
 {
-    throw new InvalidOperationException("JWT settings not configured. Use user-secrets.");
+    throw new InvalidOperationException(
+        "JWT settings not configured. Задай JWT_KEY/JWT_ISSUER/JWT_AUDIENCE в .env.");
 }
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
