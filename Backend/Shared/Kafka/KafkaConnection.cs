@@ -19,8 +19,8 @@ public class KafkaConnection
         _configuration = configuration;
     }
 
-    /// <summary>Адрес брокера: берётся из Kafka:BootstrapServers (по умолчанию localhost:9092).</summary>
-    public string BootstrapServers => _configuration["Kafka:BootstrapServers"] ?? "localhost:9092";
+    /// <summary>Адрес брокера: берётся из Kafka:BootstrapServers (по умолчанию 127.0.0.1:9092).</summary>
+    public string BootstrapServers => _configuration["Kafka:BootstrapServers"] ?? "127.0.0.1:9092";
 
     public IProducer<Null, string> CreateProducer()
     {
