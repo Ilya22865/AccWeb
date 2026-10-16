@@ -1,83 +1,57 @@
-using System.Text.Json;
-using Confluent.Kafka;
 using DriverService.Data;
 using DriverService.Models;
+using Microsoft.EntityFrameworkCore;
 using Shared.Events;
 using Shared.Kafka;
 
 namespace DriverService.Services;
 
 /// <summary>
-/// Слушает топик user.registered и создаёт профиль пилота (Driver)
-/// для каждого зарегистрированного пользователя.
+/// Слушает топик user.registered и создаёт профиль пилота (Driver).
+/// Идемпотентно: повторная доставка того же события не создаёт дубль.
 /// </summary>
-public class UserRegisteredConsumer : BackgroundService
+public class UserRegisteredConsumer : KafkaConsumerBase<UserRegisteredEvent>
 {
-    private readonly KafkaConnection _kafka;
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<UserRegisteredConsumer> _logger;
 
     public UserRegisteredConsumer(
         KafkaConnection kafka,
         IServiceScopeFactory scopeFactory,
-        ILogger<UserRegisteredConsumer> logger)
+        ILogger<UserRegisteredConsumer> logger
+    )
+        : base(kafka, logger)
     {
-        _kafka = kafka;
         _scopeFactory = scopeFactory;
-        _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override string Topic => KafkaTopics.UserRegistered;
+    protected override string GroupId => "driver-service.user-registered";
+    protected override string DlqTopic => KafkaTopics.UserRegisteredDlq;
+
+    protected override async Task HandleAsync(UserRegisteredEvent @event, CancellationToken ct)
     {
-        await _kafka.EnsureTopicExistsAsync(KafkaTopics.UserRegistered, ct: stoppingToken);
-
-        using var consumer = _kafka.CreateConsumer("driver-service.user-registered");
-        consumer.Subscribe(KafkaTopics.UserRegistered);
-
-        // Kafka сама умеет переподключаться к брокеру, поэтому просто крутимся,
-        // пока хост не остановится.
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                var result = consumer.Consume(TimeSpan.FromSeconds(1));
-                if (result is null || result.IsPartitionEOF)
-                    continue;
-
-                await HandleAsync(result.Message.Value, stoppingToken);
-
-                // Коммитим оффсет только после успешной обработки (at-least-once).
-                consumer.Commit(result);
-            }
-            catch (ConsumeException ex)
-            {
-                _logger.LogError(ex, "Ошибка Kafka при чтении топика {Topic}", KafkaTopics.UserRegistered);
-                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Не удалось обработать сообщение user.registered");
-            }
-        }
-
-        consumer.Close();
-    }
-
-    private async Task HandleAsync(string body, CancellationToken ct)
-    {
-        var @event = JsonSerializer.Deserialize<UserRegisteredEvent>(body)
-            ?? throw new Exception("Failed to deserialize event");
-
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        db.Drivers.Add(new Driver
+        var exists = await db.Drivers.AnyAsync(d => d.AuthUserId == @event.AuthUserId, ct);
+        if (exists)
         {
-            AuthUserId = @event.AuthUserId,
-            SteamId = @event.SteamId,
-            NickName = @event.NickName,
-            AvatarUrl = @event.AvatarUrl
-        });
+            Logger.LogInformation(
+                "Профиль для AuthUserId={AuthUserId} уже есть — пропускаю повтор",
+                @event.AuthUserId
+            );
+            return;
+        }
+
+        db.Drivers.Add(
+            new Driver
+            {
+                AuthUserId = @event.AuthUserId,
+                SteamId = @event.SteamId,
+                NickName = @event.NickName,
+                AvatarUrl = @event.AvatarUrl,
+            }
+        );
         await db.SaveChangesAsync(ct);
     }
 }
