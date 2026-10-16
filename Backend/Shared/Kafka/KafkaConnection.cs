@@ -14,6 +14,7 @@ public class KafkaConnection
 {
     private readonly IConfiguration _configuration;
 
+    // Сохраняет конфигурацию для получения адреса брокера.
     public KafkaConnection(IConfiguration configuration)
     {
         _configuration = configuration;
@@ -22,6 +23,7 @@ public class KafkaConnection
     /// <summary>Адрес брокера: берётся из Kafka:BootstrapServers (по умолчанию 127.0.0.1:9092).</summary>
     public string BootstrapServers => _configuration["Kafka:BootstrapServers"] ?? "127.0.0.1:9092";
 
+    // Создаёт продюсер с идемпотентной доставкой и подтверждением от всех реплик.
     public IProducer<Null, string> CreateProducer()
     {
         var config = new ProducerConfig
@@ -35,6 +37,7 @@ public class KafkaConnection
         return new ProducerBuilder<Null, string>(config).Build();
     }
 
+    // Создаёт консьюмер для указанной группы с ручным коммитом оффсета.
     public IConsumer<Null, string> CreateConsumer(string groupId)
     {
         var config = new ConsumerConfig

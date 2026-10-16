@@ -6,17 +6,20 @@ using Shared.Auth;
 
 namespace DriverService.Controllers
 {
+    // REST-контроллер профиля пилота: чтение своего/чужого профиля и его обновление.
     [ApiController]
     [Route("api/[controller]")]
     public class DriverController : ControllerBase
     {
         private readonly IDriverService _driverService;
 
+        // Внедряет сервис профиля пилота.
         public DriverController(IDriverService driverService)
         {
             _driverService = driverService;
         }
 
+        // Возвращает профиль текущего авторизованного пилота (по id из токена).
         [Authorize]
         [HttpGet("getMe")]
         public async Task<IActionResult> GetMe()
@@ -29,6 +32,7 @@ namespace DriverService.Controllers
             return Ok(dto);
         }
 
+        // Возвращает профиль пилота по его идентификатору.
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -38,6 +42,7 @@ namespace DriverService.Controllers
             return Ok(dto);
         }
 
+        // Обновляет профиль текущего авторизованного пилота (имя, страна).
         [Authorize]
         [HttpPut("updateMe")]
         public async Task<IActionResult> UpdateMe([FromBody] UpdateProfileRequest request)

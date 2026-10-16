@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 namespace AuthService.Services {
+    // Проверяет существование email через API Hunter.io (при отсутствии ключа считает валидным).
     public class EmailValidator : IEmailValidator {
         private static readonly HttpClient _httpClient = new HttpClient();
         private readonly IConfiguration _configuration;
@@ -11,6 +12,7 @@ namespace AuthService.Services {
             _logger = logger;
         }
 
+        // Возвращает true, если email признан валидным (или проверка недоступна).
         public async Task<bool> IsValid(string email) {
             try {
                 var apiKey = _configuration["Hunter:apiKey"];

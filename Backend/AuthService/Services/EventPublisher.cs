@@ -5,6 +5,7 @@ using Shared.Kafka;
 
 namespace AuthService.Services;
 
+// Публикует события сервиса в Kafka.
 public class EventPublisher : IEventPublisher
 {
     private readonly IProducer<Null, string> _producer;
@@ -16,16 +17,19 @@ public class EventPublisher : IEventPublisher
         _logger = logger;
     }
 
+    // Публикует событие о регистрации пользователя.
     public async Task PublishUserRegisteredAsync(UserRegisteredEvent @event)
     {
         await PublishAsync(KafkaTopics.UserRegistered, @event, @event.AuthUserId);
     }
 
+    // Публикует событие об изменении данных пользователя.
     public async Task PublishUserUpdatedAsync(UserUpdatedEvent @event)
     {
         await PublishAsync(KafkaTopics.UserUpdated, @event, @event.AuthUserId);
     }
 
+    // Отправляет сериализованное событие в указанный топик Kafka.
     private async Task PublishAsync<T>(string topic, T @event, int authUserId)
     {
         var message = new Message<Null, string> { Value = JsonSerializer.Serialize(@event) };

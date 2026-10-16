@@ -1,5 +1,6 @@
 namespace AuthService.Models
 {
+    // Refresh-токен пользователя: значение, срок действия и признак отзыва.
     public class RefreshToken
     {
         public int Id { get; set; }

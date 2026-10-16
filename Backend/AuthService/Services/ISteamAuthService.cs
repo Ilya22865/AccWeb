@@ -1,5 +1,6 @@
 namespace AuthService.Services;
 
+// Контракт входа через Steam OpenID.
 public interface ISteamAuthService
 {
     /// <summary>Строит URL, на который надо отправить браузер для входа через Steam.</summary>

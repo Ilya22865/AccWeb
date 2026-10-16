@@ -10,6 +10,7 @@ using Shared.Kafka;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Загружает переменные окружения из .env в конфигурацию.
 DotEnv.Load(builder.Configuration, "DRIVERS_CONNECTION_STRING");
 
 var connectionString =
@@ -18,14 +19,18 @@ var connectionString =
         "ConnectionStrings:DefaultConnection не задан. Проверь DRIVERS_CONNECTION_STRING в .env."
     );
 
+// Регистрирует EF Core контекст с подключением к PostgreSQL.
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
+// Регистрирует сервис профиля пилота.
 builder.Services.AddScoped<IDriverService, DriverService.Services.DriverService>();
 
+// Регистрирует Kafka-подключение и hosted-сервисы-консьюмеры событий пользователей.
 builder.Services.AddSingleton<KafkaConnection>();
 builder.Services.AddHostedService<UserRegisteredConsumer>();
 builder.Services.AddHostedService<UserUpdatedConsumer>();
 
+// Читает настройки JWT из конфигурации и проверяет их наличие.
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var key = jwtSettings["Key"];
 var issuer = jwtSettings["Issuer"];
@@ -38,6 +43,7 @@ if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(issuer) || string.IsNullOr
     );
 }
 
+// Настраивает аутентификацию по JWT Bearer с проверкой подписи и срока жизни.
 builder
     .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -54,6 +60,7 @@ builder
         };
     });
 
+// Включает авторизацию и регистрирует контроллеры с сериализацией enum в строки.
 builder.Services.AddAuthorization();
 builder
     .Services.AddControllers()
@@ -62,9 +69,11 @@ builder
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+// Настраивает Swagger/OpenAPI для документации API.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Настраивает CORS-политику для доступа с фронтенда.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(
@@ -78,12 +87,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Показывает Swagger UI в среде разработки.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// Подключает middleware: CORS, аутентификацию, авторизацию и маршрутизацию контроллеров.
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();

@@ -6,14 +6,12 @@ using Shared.Kafka;
 
 namespace DriverService.Services;
 
-/// <summary>
-/// Слушает топик user.registered и создаёт профиль пилота (Driver).
-/// Идемпотентно: повторная доставка того же события не создаёт дубль.
-/// </summary>
+// Консьюмер топика user.registered: создаёт профиль пилота при регистрации пользователя.
 public class UserRegisteredConsumer : KafkaConsumerBase<UserRegisteredEvent>
 {
     private readonly IServiceScopeFactory _scopeFactory;
 
+    // Внедряет Kafka-подключение, фабрику scope и логгер.
     public UserRegisteredConsumer(
         KafkaConnection kafka,
         IServiceScopeFactory scopeFactory,
@@ -28,6 +26,7 @@ public class UserRegisteredConsumer : KafkaConsumerBase<UserRegisteredEvent>
     protected override string GroupId => "driver-service.user-registered";
     protected override string DlqTopic => KafkaTopics.UserRegisteredDlq;
 
+    // Обрабатывает событие: создаёт профиль, если его ещё нет (идемпотентно).
     protected override async Task HandleAsync(UserRegisteredEvent @event, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();

@@ -3,6 +3,7 @@ using DriverService.Models;
 
 namespace DriverService.DTO
 {
+    // DTO ответа с данными профиля пилота, отдаваемый API.
     public record ProfileResponse(
         int Id,
         string? FullName,
@@ -17,6 +18,7 @@ namespace DriverService.DTO
         int PodiumsCount
     );
 
+    // DTO запроса на обновление профиля пилота (реальное имя и страна).
     public class UpdateProfileRequest
     {
         [Required]

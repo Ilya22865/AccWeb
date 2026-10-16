@@ -70,6 +70,7 @@ public static class DotEnv
             configuration.AddInMemoryCollection(values);
     }
 
+    // Перечисляет все имена переменных окружения, которые читает Load.
     private static IEnumerable<string> AllEnvKeys(string connectionStringEnvKey)
     {
         foreach (var (envKey, _) in Shared)

@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace AuthService.Services
 {
+    // Генерирует JWT-токен с claims пользователя и настройками из конфигурации.
     public class TokenGenerator : ITokenGenerator
     {
         private readonly IConfiguration _configuration;
@@ -15,6 +16,7 @@ namespace AuthService.Services
             _configuration = configuration;
         }
 
+        // Формирует подписанный JWT с идентификатором, SteamID, ником и ролью.
         public async Task<string> GenerateTokenAsync(
             int id,
             string steamId,

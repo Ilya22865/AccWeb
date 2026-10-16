@@ -1,5 +1,6 @@
 namespace AuthService.Models
 {
+    // Роль пользователя в системе.
     public enum UserRole
     {
         // Явные значения: User = 0 — безопасный дефолт (default(UserRole) не должен быть Admin).
@@ -7,6 +8,7 @@ namespace AuthService.Models
         Admin = 1,
     }
 
+    // Пользователь, прошедший вход через Steam OpenID.
     public class User
     {
         public int Id { get; set; }

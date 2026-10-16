@@ -7,6 +7,7 @@ using Shared.Events;
 
 namespace AuthService.Services;
 
+// Основная логика аутентификации: вход через Steam, выдача токенов и обновление сессии.
 public class AuthService : IAuthService
 {
     private readonly AppDbContext _context;
@@ -27,6 +28,7 @@ public class AuthService : IAuthService
         _configuration = configuration;
     }
 
+    // Проверяет refresh-токен из БД: существует, не отозван и не истёк.
     private async Task<RefreshToken> ValidateRefreshTokenAsync(string refreshTokenStr)
     {
         if (string.IsNullOrEmpty(refreshTokenStr))
@@ -45,6 +47,7 @@ public class AuthService : IAuthService
         return refreshToken;
     }
 
+    // Обновляет пару токенов: отзывает старый refresh-токен и выдаёт новый.
     public async Task<RefreshTokenResponse> RefreshAsync(RefreshTokenRequest request)
     {
         var refreshToken = await ValidateRefreshTokenAsync(request.RefreshToken);
@@ -77,6 +80,7 @@ public class AuthService : IAuthService
         return new RefreshTokenResponse(accessToken, newRefreshTokenStr);
     }
 
+    // Вход/регистрация через Steam: создаёт или обновляет пользователя и возвращает токены.
     public async Task<LoginResponse> LoginWithSteamAsync(SteamProfile profile)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.SteamId == profile.SteamId);
@@ -176,6 +180,7 @@ public class AuthService : IAuthService
             .Contains(steamId);
     }
 
+    // Генерирует случайный refresh-токен.
     private static string GenerateRefreshToken()
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));

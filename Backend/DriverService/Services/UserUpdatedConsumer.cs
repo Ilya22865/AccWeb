@@ -16,6 +16,7 @@ public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
 {
     private readonly IServiceScopeFactory _scopeFactory;
 
+    // Внедряет Kafka-подключение, фабрику scope и логгер.
     public UserUpdatedConsumer(
         KafkaConnection kafka,
         IServiceScopeFactory scopeFactory,
@@ -30,6 +31,7 @@ public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
     protected override string GroupId => "driver-service.user-updated";
     protected override string DlqTopic => KafkaTopics.UserUpdatedDlq;
 
+    // Обрабатывает событие: обновляет ник/аватар или создаёт профиль при отсутствии.
     protected override async Task HandleAsync(UserUpdatedEvent @event, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();

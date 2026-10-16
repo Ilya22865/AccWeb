@@ -5,40 +5,38 @@ using Microsoft.Extensions.Logging;
 
 namespace Shared.Kafka;
 
-/// <summary>
-/// Общий каркас Kafka-консьюмера: чтение топика, ретраи с backoff, DLQ и ручной
-/// коммит оффсета только после того, как сообщение доведено до конца
-/// (обработано либо отложено в DLQ).
-/// Наследник задаёт топик, группу, DLQ и бизнес-логику в <see cref="HandleAsync"/>.
-/// </summary>
+// Базовый фоновый сервис-консьюмер Kafka: подписка на топик, десериализация события,
+// обработка с повторными попытками и отправкой в DLQ при исчерпании попыток.
 public abstract class KafkaConsumerBase<TEvent> : BackgroundService
 {
     private readonly KafkaConnection _kafka;
 
+    // Принимает фабрику подключений Kafka и логгер для наследников.
     protected KafkaConsumerBase(KafkaConnection kafka, ILogger logger)
     {
         _kafka = kafka;
         Logger = logger;
     }
 
-    /// <summary>Логгер наследника (чтобы логировать из бизнес-логики).</summary>
+    // Логгер, доступный наследникам.
     protected ILogger Logger { get; }
 
-    /// <summary>Топик, который слушаем.</summary>
+    // Топик, который читает консьюмер.
     protected abstract string Topic { get; }
 
-    /// <summary>Имя consumer group.</summary>
+    // Идентификатор группы консьюмеров.
     protected abstract string GroupId { get; }
 
-    /// <summary>Топик-карантин для сообщений, которые не удалось обработать.</summary>
+    // Топик DLQ для сообщений, которые не удалось обработать.
     protected abstract string DlqTopic { get; }
 
-    /// <summary>Сколько раз пробуем, прежде чем отправить сообщение в DLQ.</summary>
+    // Максимальное число попыток обработки одного сообщения (по умолчанию 3).
     protected virtual int MaxAttempts => 3;
 
-    /// <summary>Бизнес-логика обработки одного события.</summary>
+    // Обработка одного события; реализуется наследником.
     protected abstract Task HandleAsync(TEvent @event, CancellationToken ct);
 
+    // Основной цикл: читает сообщения, обрабатывает их и коммитит оффсет.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await _kafka.EnsureTopicExistsAsync(Topic, ct: stoppingToken);
@@ -84,12 +82,14 @@ public abstract class KafkaConsumerBase<TEvent> : BackgroundService
         consumer.Close();
     }
 
+    // Итог обработки сообщения: обработано или не обработано.
     private enum ProcessOutcome
     {
         Handled,
         NotHandled,
     }
 
+    // Обрабатывает сообщение с экспоненциальной задержкой между попытками; при исчерпании — в DLQ.
     private async Task<ProcessOutcome> ProcessWithRetryAsync(
         ConsumeResult<Null, string> result,
         CancellationToken ct
@@ -142,6 +142,7 @@ public abstract class KafkaConsumerBase<TEvent> : BackgroundService
         }
     }
 
+    // Отправляет исходное сообщение и детали ошибки в DLQ; true при успешной отправке.
     private async Task<bool> TrySendToDlqAsync(
         ConsumeResult<Null, string> result,
         Exception error,

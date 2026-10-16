@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace DriverService.Models;
 
+// Ранг (уровень) пилота, вычисляемый по рейтингу и числу гонок.
 public enum DriverRank
 {
     Rookie,
@@ -11,6 +12,7 @@ public enum DriverRank
     Gold,
 }
 
+// Сущность пилота: учётные привязки, профиль и статистика гонок.
 public class Driver
 {
     public const int DefaultRating = 500;
@@ -35,6 +37,7 @@ public class Driver
     public int PodiumsCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // Вычисляет ранг пилота по рейтингу с учётом порога числа гонок.
     private static DriverRank CalculateRank(int rating, int racesCount)
     {
         if (racesCount < RookieRacesThreshold)

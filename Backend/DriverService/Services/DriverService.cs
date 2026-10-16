@@ -7,17 +7,20 @@ namespace DriverService.Services;
 
 // TODO (Phase 3): реализация профиля пилота — оставлена пользователю.
 // Незаконченные методы намеренно закомментированы, чтобы решение собиралось.
+// Сервис профиля пилота: чтение и обновление записей в БД.
 public class DriverService : IDriverService
 {
     private readonly AppDbContext _context;
     private readonly IConfiguration _configuration;
 
+    // Внедряет контекст БД и конфигурацию.
     public DriverService(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
         _configuration = configuration;
     }
 
+    // Преобразует сущность пилота в DTO ответа.
     private static ProfileResponse MapProfile(Driver driver) =>
         new(
             Id: driver.Id,
@@ -33,6 +36,7 @@ public class DriverService : IDriverService
             PodiumsCount: driver.PodiumsCount
         );
 
+    // Возвращает профиль пилота по id авторизованного пользователя.
     public async Task<ProfileResponse?> GetMeAsync(int authUserId, CancellationToken ct = default)
     {
         var driver = await _context.Drivers.FirstOrDefaultAsync(
@@ -42,12 +46,14 @@ public class DriverService : IDriverService
         return driver is null ? null : MapProfile(driver);
     }
 
+    // Возвращает профиль пилота по идентификатору записи.
     public async Task<ProfileResponse?> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var driver = await _context.Drivers.FindAsync([id], ct);
         return driver is null ? null : MapProfile(driver);
     }
 
+    // Обновляет профиль текущего пилота по данным запроса.
     public async Task<ProfileResponse?> UpdateMeAsync(
         int authUserId,
         UpdateProfileRequest request,

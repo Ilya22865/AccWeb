@@ -31,6 +31,7 @@ public class SteamAuthService : ISteamAuthService
         _logger = logger;
     }
 
+    // Формирует URL редиректа на страницу входа Steam.
     public string BuildLoginUrl()
     {
         var realm =
@@ -64,6 +65,7 @@ public class SteamAuthService : ISteamAuthService
         return $"{OpenIdEndpoint}?{query}";
     }
 
+    // Проверяет ответ Steam OpenID и возвращает профиль игрока либо null при неудаче.
     public async Task<SteamProfile?> ValidateCallbackAsync(IQueryCollection query)
     {
         // Собираем все openid.* параметры, которые вернул Steam.
@@ -104,6 +106,7 @@ public class SteamAuthService : ISteamAuthService
         return await GetProfileAsync(steamId);
     }
 
+    // Получает ник и аватар из публичного XML-профиля Steam.
     private async Task<SteamProfile?> GetProfileAsync(string steamId)
     {
         try
