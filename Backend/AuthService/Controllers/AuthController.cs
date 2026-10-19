@@ -34,7 +34,6 @@ namespace AuthService.Controllers
             }
         }
 
-        // Перенаправляет пользователя на страницу входа Steam OpenID.
         [HttpGet("steam/login")]
         public IActionResult SteamLogin()
         {

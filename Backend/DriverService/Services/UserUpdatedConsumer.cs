@@ -6,12 +6,7 @@ using Shared.Kafka;
 
 namespace DriverService.Services;
 
-/// <summary>
 /// Слушает топик user.updated и синхронизирует Steam-ник/аватар в профиле пилота.
-/// FullName (реальное имя) не трогается — оно пользовательское.
-/// Толерантный upsert: если user.registered ещё не дошёл, профиль создаётся здесь,
-/// чтобы апдейт не потерялся из-за кросс-топикового порядка.
-/// </summary>
 public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
 {
     private readonly IServiceScopeFactory _scopeFactory;
