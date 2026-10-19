@@ -98,14 +98,14 @@ public class AuthService : IAuthService
                 Role = IsConfiguredAdmin(profile.SteamId) ? UserRole.Admin : UserRole.User,
             };
             _context.Users.Add(user);
-            await _context.SaveChangesAsync();
         }
         else
         {
             // Steam — источник истины для ника/аватара (локально они не редактируются),
             // поэтому синхронизируем их при каждом входе. FullName живёт в DriverService
             // и здесь не трогается.
-            steamDataChanged = user.NickName != profile.NickName || user.AvatarUrl != profile.AvatarUrl;
+            steamDataChanged =
+                user.NickName != profile.NickName || user.AvatarUrl != profile.AvatarUrl;
             if (steamDataChanged)
             {
                 user.NickName = profile.NickName;
@@ -116,11 +116,9 @@ public class AuthService : IAuthService
             var elevated = IsConfiguredAdmin(user.SteamId) && user.Role != UserRole.Admin;
             if (elevated)
                 user.Role = UserRole.Admin;
-
-            if (steamDataChanged || elevated)
-                await _context.SaveChangesAsync();
         }
 
+        // Токены и события готовим в памяти, затем один SaveChanges — всё в одной транзакции.
         var token = await _tokenGenerator.GenerateTokenAsync(
             user.Id,
             user.SteamId,
@@ -138,7 +136,6 @@ public class AuthService : IAuthService
                 CreatedAt = DateTime.UtcNow,
             }
         );
-        await _context.SaveChangesAsync();
 
         if (isNew)
         {
@@ -159,6 +156,9 @@ public class AuthService : IAuthService
             );
         }
 
+        // Один коммит: User (+RefreshToken) + OutboxMessage — всё атомарно.
+        await _context.SaveChangesAsync();
+
         return new LoginResponse(
             token,
             refreshTokenStr,
@@ -176,7 +176,10 @@ public class AuthService : IAuthService
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
-        return raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        return raw.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
             .Contains(steamId);
     }
 

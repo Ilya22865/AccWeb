@@ -1,51 +1,48 @@
 using System.Text.Json;
-using Confluent.Kafka;
+using AuthService.Data;
+using AuthService.Models;
+using Microsoft.EntityFrameworkCore;
 using Shared.Events;
 using Shared.Kafka;
 
 namespace AuthService.Services;
 
-// Публикует события сервиса в Kafka.
+// Записывает события в outbox-таблицу (в том же DbContext, что и бизнес-данные).
+// Сохранение (SaveChangesAsync) делает вызывающий код — так outbox попадает
+// в ту же транзакцию, что и создание/обновление User.
+// Публикация в Kafka происходит фоновым воркером OutboxPublisher.
 public class EventPublisher : IEventPublisher
 {
-    private readonly IProducer<Null, string> _producer;
-    private readonly ILogger<EventPublisher> _logger;
+    private readonly AppDbContext _context;
 
-    public EventPublisher(KafkaConnection kafka, ILogger<EventPublisher> logger)
+    public EventPublisher(AppDbContext context)
     {
-        _producer = kafka.CreateProducer();
-        _logger = logger;
+        _context = context;
     }
 
-    // Публикует событие о регистрации пользователя.
-    public async Task PublishUserRegisteredAsync(UserRegisteredEvent @event)
+    public Task PublishUserRegisteredAsync(UserRegisteredEvent @event)
     {
-        await PublishAsync(KafkaTopics.UserRegistered, @event, @event.AuthUserId);
+        return WriteToOutboxAsync(KafkaTopics.UserRegistered, @event);
     }
 
-    // Публикует событие об изменении данных пользователя.
-    public async Task PublishUserUpdatedAsync(UserUpdatedEvent @event)
+    public Task PublishUserUpdatedAsync(UserUpdatedEvent @event)
     {
-        await PublishAsync(KafkaTopics.UserUpdated, @event, @event.AuthUserId);
+        return WriteToOutboxAsync(KafkaTopics.UserUpdated, @event);
     }
 
-    // Отправляет сериализованное событие в указанный топик Kafka.
-    private async Task PublishAsync<T>(string topic, T @event, int authUserId)
+    private Task WriteToOutboxAsync<T>(string topic, T @event)
     {
-        var message = new Message<Null, string> { Value = JsonSerializer.Serialize(@event) };
+        var payload = JsonSerializer.Serialize(@event);
 
-        var deliveryResult = await _producer.ProduceAsync(topic, message);
-
-        if (deliveryResult.Status != PersistenceStatus.Persisted)
-        {
-            _logger.LogWarning("Событие не сохранено брокером: {Status}", deliveryResult.Status);
-            return;
-        }
-
-        _logger.LogInformation(
-            "Опубликовано событие {Topic} для пользователя {AuthUserId}",
-            topic,
-            authUserId
+        _context.OutboxMessages.Add(
+            new OutboxMessage
+            {
+                Topic = topic,
+                Payload = payload,
+                CreatedAt = DateTime.UtcNow,
+            }
         );
+
+        return Task.CompletedTask;
     }
 }
