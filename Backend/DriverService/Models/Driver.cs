@@ -23,11 +23,12 @@ public class Driver
     public string SteamId { get; set; } = null!;
     public string NickName { get; set; } = null!;
 
-    /// <summary>Реальное имя (Имя Фамилия). Вводит пользователь, Steam его не знает.</summary>
     public string? FullName { get; set; }
     public string? Country { get; set; }
     public string? AvatarUrl { get; set; }
     public int Rating { get; set; } = DefaultRating;
+
+    public List<RatingHistory> RatingHistory { get; set; } = new();
 
     [NotMapped]
     public DriverRank Rank => CalculateRank(Rating, RacesCount);
