@@ -7,20 +7,15 @@ namespace DriverService.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Driver> Drivers => Set<Driver>();
-  
+    public DbSet<RatingHistory> RatingHistories => Set<RatingHistory>();
+
     // Настраивает уникальные индексы AuthUserId/SteamId и рейтинг по умолчанию.
-    protected override void OnModelCreating(ModelBuilder modelBuilder) {
-      base.OnModelCreating(modelBuilder);
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
 
-      modelBuilder.Entity<Driver>()
-        .HasIndex(d => d.AuthUserId)
-        .IsUnique();
-      modelBuilder.Entity<Driver>()
-        .HasIndex(d => d.SteamId)
-        .IsUnique();
-      modelBuilder.Entity<Driver>()
-        .Property(d => d.Rating)
-        .HasDefaultValue(Driver.DefaultRating);
-
+        modelBuilder.Entity<Driver>().HasIndex(d => d.AuthUserId).IsUnique();
+        modelBuilder.Entity<Driver>().HasIndex(d => d.SteamId).IsUnique();
+        modelBuilder.Entity<Driver>().Property(d => d.Rating).HasDefaultValue(Driver.DefaultRating);
     }
 }

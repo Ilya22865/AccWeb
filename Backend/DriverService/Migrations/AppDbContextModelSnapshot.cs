@@ -80,6 +80,56 @@ namespace DriverService.Migrations
 
                     b.ToTable("Drivers");
                 });
+
+            modelBuilder.Entity("DriverService.Models.RatingHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NewRating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OldRating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RatingDelta")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId");
+
+                    b.ToTable("RatingHistories");
+                });
+
+            modelBuilder.Entity("DriverService.Models.RatingHistory", b =>
+                {
+                    b.HasOne("DriverService.Models.Driver", null)
+                        .WithMany("RatingHistory")
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DriverService.Models.Driver", b =>
+                {
+                    b.Navigation("RatingHistory");
+                });
 #pragma warning restore 612, 618
         }
     }
