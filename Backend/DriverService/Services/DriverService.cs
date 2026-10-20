@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DriverService.Services;
 
-// TODO (Phase 3): реализация профиля пилота — оставлена пользователю.
 // Незаконченные методы намеренно закомментированы, чтобы решение собиралось.
 // Сервис профиля пилота: чтение и обновление записей в БД.
 public class DriverService : IDriverService
