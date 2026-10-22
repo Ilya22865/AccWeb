@@ -1,22 +1,19 @@
-using DriverService.Data;
-using DriverService.Models;
+using DriverService.Modules.Drivers.Domain;
+using DriverService.Modules.Drivers.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Shared.Events;
 using Shared.Kafka;
 
-namespace DriverService.Services;
+namespace DriverService.Modules.Drivers.Application;
 
-/// Слушает топик user.updated и синхронизирует Steam-ник/аватар в профиле пилота.
 public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
 {
     private readonly IServiceScopeFactory _scopeFactory;
 
-    // Внедряет Kafka-подключение, фабрику scope и логгер.
     public UserUpdatedConsumer(
         KafkaConnection kafka,
         IServiceScopeFactory scopeFactory,
-        ILogger<UserUpdatedConsumer> logger
-    )
+        ILogger<UserUpdatedConsumer> logger)
         : base(kafka, logger)
     {
         _scopeFactory = scopeFactory;
@@ -26,27 +23,17 @@ public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
     protected override string GroupId => "driver-service.user-updated";
     protected override string DlqTopic => KafkaTopics.UserUpdatedDlq;
 
-    // Обрабатывает событие: обновляет ник/аватар или создаёт профиль при отсутствии.
     protected override async Task HandleAsync(UserUpdatedEvent @event, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var driver = await db.Drivers.FirstOrDefaultAsync(
-            d => d.AuthUserId == @event.AuthUserId,
-            ct
-        );
+        var driver = await db.Drivers.FirstOrDefaultAsync(d => d.AuthUserId == @event.AuthUserId, ct);
 
         if (driver is null)
         {
             db.Drivers.Add(
-                new Driver
-                {
-                    AuthUserId = @event.AuthUserId,
-                    SteamId = @event.SteamId,
-                    NickName = @event.NickName,
-                    AvatarUrl = @event.AvatarUrl,
-                }
+                Driver.Create(@event.AuthUserId, @event.SteamId, @event.NickName, @event.AvatarUrl)
             );
         }
         else

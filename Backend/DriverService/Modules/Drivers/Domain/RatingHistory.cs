@@ -1,14 +1,14 @@
-namespace DriverService.Models;
+using Shared.Domain;
 
-public class RatingHistory
+namespace DriverService.Modules.Drivers.Domain;
+
+public class RatingHistory : BaseEntity
 {
-    public int Id { get; set; }
     public int RaceId { get; set; }
     public int Position { get; set; }
     public int OldRating { get; set; }
     public int NewRating { get; set; }
     public int RatingDelta { get; set; }
-    public DateTime CreatedAt { get; set; }
 
     public int DriverId { get; set; }
 }

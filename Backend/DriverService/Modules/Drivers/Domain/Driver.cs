@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using DriverService.Modules.Teams.Domain;
+using Shared.Domain;
 
-namespace DriverService.Models;
+namespace DriverService.Modules.Drivers.Domain;
 
-// Ранг (уровень) пилота, вычисляемый по рейтингу и числу гонок.
 public enum DriverRank
 {
     Rookie,
@@ -12,17 +13,16 @@ public enum DriverRank
     Gold,
 }
 
-// Сущность пилота: учётные привязки, профиль и статистика гонок.
-public class Driver
+public class Driver : BaseEntity
 {
     public const int DefaultRating = 500;
     public const int RookieRacesThreshold = 10;
 
-    public int Id { get; set; }
-    public int AuthUserId { get; set; }
-    public string SteamId { get; set; } = null!;
+    public int AuthUserId { get; private set; }
+    public string SteamId { get; private set; } = null!;
     public string NickName { get; set; } = null!;
-
+    public List<TeamMember> TeamMemberships { get; set; } = new();
+    public List<Team> OwnedTeams { get; set; } = new();
     public string? FullName { get; set; }
     public string? Country { get; set; }
     public string? AvatarUrl { get; set; }
@@ -36,9 +36,19 @@ public class Driver
     public int WinsCount { get; set; }
     public int TopTenCount { get; set; }
     public int PodiumsCount { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Вычисляет ранг пилота по рейтингу с учётом порога числа гонок.
+    // Единственный способ задать AuthUserId/SteamId — создать водителя.
+    public static Driver Create(int authUserId, string steamId, string nickName, string? avatarUrl)
+    {
+        return new Driver
+        {
+            AuthUserId = authUserId,
+            SteamId = steamId,
+            NickName = nickName,
+            AvatarUrl = avatarUrl,
+        };
+    }
+
     private static DriverRank CalculateRank(int rating, int racesCount)
     {
         if (racesCount < RookieRacesThreshold)

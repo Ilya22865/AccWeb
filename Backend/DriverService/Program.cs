@@ -1,16 +1,21 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using DriverService.Data;
-using DriverService.Services;
+using DriverService.Modules.Drivers.Application;
+using DriverService.Modules.Drivers.Contracts;
+using DriverService.Modules.Drivers.Infrastructure;
+using DriverService.Modules.Rating.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using MediatR;
+using AutoMapper;
 using Shared.Configuration;
 using Shared.Kafka;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Загружает переменные окружения из .env в конфигурацию.
 DotEnv.Load(builder.Configuration, "DRIVERS_CONNECTION_STRING");
 
 var connectionString =
@@ -19,18 +24,19 @@ var connectionString =
         "ConnectionStrings:DefaultConnection не задан. Проверь DRIVERS_CONNECTION_STRING в .env."
     );
 
-// Регистрирует EF Core контекст с подключением к PostgreSQL.
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
-// Регистрирует сервис профиля пилота.
-builder.Services.AddScoped<IDriverService, DriverService.Services.DriverService>();
-
-// Регистрирует Kafka-подключение и hosted-сервисы-консьюмеры событий пользователей.
+builder.Services.AddScoped<IDriverService, DriverService.Modules.Drivers.Application.DriverService>();
 builder.Services.AddSingleton<KafkaConnection>();
 builder.Services.AddHostedService<UserRegisteredConsumer>();
 builder.Services.AddHostedService<UserUpdatedConsumer>();
+builder.Services.AddHostedService<RaceFinishedConsumer>();
 
-// Читает настройки JWT из конфигурации и проверяет их наличие.
+builder.Services.AddAutoMapper(typeof(Program).Assembly);
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(Program).Assembly));
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<UpdateProfileRequest>();
+
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var key = jwtSettings["Key"];
 var issuer = jwtSettings["Issuer"];
@@ -43,7 +49,6 @@ if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(issuer) || string.IsNullOr
     );
 }
 
-// Настраивает аутентификацию по JWT Bearer с проверкой подписи и срока жизни.
 builder
     .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -60,7 +65,6 @@ builder
         };
     });
 
-// Включает авторизацию и регистрирует контроллеры с сериализацией enum в строки.
 builder.Services.AddAuthorization();
 builder
     .Services.AddControllers()
@@ -69,11 +73,9 @@ builder
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
-// Настраивает Swagger/OpenAPI для документации API.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Настраивает CORS-политику для доступа с фронтенда.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(
@@ -81,22 +83,20 @@ builder.Services.AddCors(options =>
         policy =>
         {
             policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-        }
-    );
+        });
 });
 
 var app = builder.Build();
 
-// Показывает Swagger UI в среде разработки.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// Подключает middleware: CORS, аутентификацию, авторизацию и маршрутизацию контроллеров.
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
 app.Run();
