@@ -1,3 +1,5 @@
+using Shared.Domain;
+
 namespace AuthService.Models
 {
     // Роль пользователя в системе.
@@ -9,13 +11,19 @@ namespace AuthService.Models
     }
 
     // Пользователь, прошедший вход через Steam OpenID.
-    public class User
+    public class User : BaseEntity
     {
-        public int Id { get; set; }
         public string SteamId { get; set; } = null!;
         public string NickName { get; set; } = null!;
         public string? AvatarUrl { get; set; }
         public string? Email { get; set; }
-        public UserRole Role { get; set; }
+
+        // Роль меняется только повышением до Admin (из Admin:SteamIds в конфиге).
+        public UserRole Role { get; private set; }
+
+        public void ElevateToAdmin()
+        {
+            Role = UserRole.Admin;
+        }
     }
 }

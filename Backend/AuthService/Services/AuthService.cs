@@ -64,7 +64,7 @@ public class AuthService : IAuthService
         );
         var newRefreshTokenStr = GenerateRefreshToken();
 
-        refreshToken.IsRevoked = true;
+        refreshToken.Revoke();
 
         _context.RefreshTokens.Add(
             new RefreshToken
@@ -95,8 +95,9 @@ public class AuthService : IAuthService
                 SteamId = profile.SteamId,
                 NickName = profile.NickName,
                 AvatarUrl = profile.AvatarUrl,
-                Role = IsConfiguredAdmin(profile.SteamId) ? UserRole.Admin : UserRole.User,
             };
+            if (IsConfiguredAdmin(profile.SteamId))
+                user.ElevateToAdmin();
             _context.Users.Add(user);
         }
         else
@@ -115,7 +116,7 @@ public class AuthService : IAuthService
             // Конфиг повышает до Admin, но не понижает: ручные роли не затираются.
             var elevated = IsConfiguredAdmin(user.SteamId) && user.Role != UserRole.Admin;
             if (elevated)
-                user.Role = UserRole.Admin;
+                user.ElevateToAdmin();
         }
 
         // Токены и события готовим в памяти, затем один SaveChanges — всё в одной транзакции.
