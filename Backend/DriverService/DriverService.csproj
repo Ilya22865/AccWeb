@@ -28,14 +28,4 @@
     <ProjectReference Include="..\Shared\Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Exclude Migrations from compilation (they're designer files with old namespaces) -->
-    <Compile Remove="Migrations\**" />
-    <None Include="Migrations\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Shared\Shared.csproj" />
-  </ItemGroup>
-
 </Project>

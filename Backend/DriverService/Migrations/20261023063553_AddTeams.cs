@@ -12,56 +12,19 @@ namespace DriverService.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "Drivers",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    AuthUserId = table.Column<int>(type: "integer", nullable: false),
-                    SteamId = table.Column<string>(type: "text", nullable: false),
-                    NickName = table.Column<string>(type: "text", nullable: false),
-                    FullName = table.Column<string>(type: "text", nullable: true),
-                    Country = table.Column<string>(type: "text", nullable: true),
-                    AvatarUrl = table.Column<string>(type: "text", nullable: true),
-                    Rating = table.Column<int>(type: "integer", nullable: false, defaultValue: 500),
-                    RacesCount = table.Column<int>(type: "integer", nullable: false),
-                    WinsCount = table.Column<int>(type: "integer", nullable: false),
-                    TopTenCount = table.Column<int>(type: "integer", nullable: false),
-                    PodiumsCount = table.Column<int>(type: "integer", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Drivers", x => x.Id);
-                });
+            migrationBuilder.AddColumn<DateTime>(
+                name: "UpdatedAt",
+                table: "RatingHistories",
+                type: "timestamp with time zone",
+                nullable: false,
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
 
-            migrationBuilder.CreateTable(
-                name: "RatingHistories",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    RaceId = table.Column<int>(type: "integer", nullable: false),
-                    Position = table.Column<int>(type: "integer", nullable: false),
-                    OldRating = table.Column<int>(type: "integer", nullable: false),
-                    NewRating = table.Column<int>(type: "integer", nullable: false),
-                    RatingDelta = table.Column<int>(type: "integer", nullable: false),
-                    DriverId = table.Column<int>(type: "integer", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RatingHistories", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_RatingHistories_Drivers_DriverId",
-                        column: x => x.DriverId,
-                        principalTable: "Drivers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+            migrationBuilder.AddColumn<DateTime>(
+                name: "UpdatedAt",
+                table: "Drivers",
+                type: "timestamp with time zone",
+                nullable: false,
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
 
             migrationBuilder.CreateTable(
                 name: "Teams",
@@ -130,18 +93,19 @@ namespace DriverService.Migrations
                 name: "TeamMembers",
                 columns: table => new
                 {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     TeamId = table.Column<int>(type: "integer", nullable: false),
                     DriverId = table.Column<int>(type: "integer", nullable: false),
                     Role = table.Column<int>(type: "integer", nullable: false),
                     JoinedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     LeftAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    Id = table.Column<int>(type: "integer", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TeamMembers", x => new { x.TeamId, x.DriverId });
+                    table.PrimaryKey("PK_TeamMembers", x => x.Id);
                     table.ForeignKey(
                         name: "FK_TeamMembers_Drivers_DriverId",
                         column: x => x.DriverId,
@@ -155,23 +119,6 @@ namespace DriverService.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Drivers_AuthUserId",
-                table: "Drivers",
-                column: "AuthUserId",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Drivers_SteamId",
-                table: "Drivers",
-                column: "SteamId",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_RatingHistories_DriverId",
-                table: "RatingHistories",
-                column: "DriverId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamInvitations_InvitedByDriverId",
@@ -196,6 +143,13 @@ namespace DriverService.Migrations
                 column: "DriverId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_TeamMembers_TeamId_DriverId",
+                table: "TeamMembers",
+                columns: new[] { "TeamId", "DriverId" },
+                unique: true,
+                filter: "\"LeftAt\" IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Teams_Name",
                 table: "Teams",
                 column: "Name",
@@ -217,9 +171,6 @@ namespace DriverService.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "RatingHistories");
-
-            migrationBuilder.DropTable(
                 name: "TeamInvitations");
 
             migrationBuilder.DropTable(
@@ -228,8 +179,13 @@ namespace DriverService.Migrations
             migrationBuilder.DropTable(
                 name: "Teams");
 
-            migrationBuilder.DropTable(
-                name: "Drivers");
+            migrationBuilder.DropColumn(
+                name: "UpdatedAt",
+                table: "RatingHistories");
+
+            migrationBuilder.DropColumn(
+                name: "UpdatedAt",
+                table: "Drivers");
         }
     }
 }

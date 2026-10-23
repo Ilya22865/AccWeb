@@ -214,16 +214,16 @@ namespace DriverService.Migrations
 
             modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamMember", b =>
                 {
-                    b.Property<int>("TeamId")
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
-                    b.Property<int>("DriverId")
-                        .HasColumnType("integer");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Id")
+                    b.Property<int>("DriverId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("JoinedAt")
@@ -235,12 +235,19 @@ namespace DriverService.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("TeamId", "DriverId");
+                    b.HasKey("Id");
 
                     b.HasIndex("DriverId");
+
+                    b.HasIndex("TeamId", "DriverId")
+                        .IsUnique()
+                        .HasFilter("\"LeftAt\" IS NULL");
 
                     b.ToTable("TeamMembers");
                 });
