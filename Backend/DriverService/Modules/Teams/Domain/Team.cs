@@ -1,8 +1,11 @@
 using DriverService.Modules.Drivers.Domain;
+using Microsoft.EntityFrameworkCore;
 using Shared.Domain;
 
 namespace DriverService.Modules.Teams.Domain;
 
+[Index(nameof(Tag), IsUnique = true)]
+[Index(nameof(Name), IsUnique = true)]
 public class Team : BaseEntity
 {
     private readonly List<TeamMember> _members = new();
@@ -13,4 +16,6 @@ public class Team : BaseEntity
     public int RacesCount { get; set; }
     public double AverageRating { get; set; } = 500;
     public int OwnerId { get; private set; }
+
+    public Driver Owner { get; private set; } = null!;
 }
