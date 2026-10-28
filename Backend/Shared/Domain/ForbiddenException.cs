@@ -1,0 +1,6 @@
+namespace Shared.Domain;
+
+public class ForbiddenException : DomainException
+{
+    public ForbiddenException(string message) : base(message) { }
+}
