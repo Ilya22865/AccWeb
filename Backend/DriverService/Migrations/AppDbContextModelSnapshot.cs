@@ -132,6 +132,7 @@ namespace DriverService.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("AvatarUrl")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<double>("AverageRating")
@@ -187,7 +188,7 @@ namespace DriverService.Migrations
                     b.Property<int>("InvitedDriverId")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("ResponsedAt")
+                    b.Property<DateTime?>("RespondedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Status")
