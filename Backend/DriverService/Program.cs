@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
+using DriverService.Infrastructure;
 using DriverService.Modules.Drivers.Application;
 using DriverService.Modules.Drivers.Contracts;
 using DriverService.Modules.Drivers.Infrastructure;
@@ -27,6 +28,8 @@ var connectionString =
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IDriverService, DriverService.Modules.Drivers.Application.DriverService>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<KafkaConnection>();
 builder.Services.AddHostedService<UserRegisteredConsumer>();
 builder.Services.AddHostedService<UserUpdatedConsumer>();
@@ -87,6 +90,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
