@@ -1,6 +1,7 @@
-using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Drivers.Contracts;
+using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Drivers.Infrastructure;
+using DriverService.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace DriverService.Modules.Drivers.Application;
@@ -31,7 +32,10 @@ public class DriverService : IDriverService
 
     public async Task<ProfileResponse?> GetMeAsync(int authUserId, CancellationToken ct = default)
     {
-        var driver = await _context.Drivers.FirstOrDefaultAsync(d => d.AuthUserId == authUserId, ct);
+        var driver = await _context.Drivers.FirstOrDefaultAsync(
+            d => d.AuthUserId == authUserId,
+            ct
+        );
         return driver is null ? null : MapProfile(driver);
     }
 
@@ -41,12 +45,22 @@ public class DriverService : IDriverService
         return driver is null ? null : MapProfile(driver);
     }
 
-    public async Task<ProfileResponse?> UpdateMeAsync(int authUserId, UpdateProfileRequest request, CancellationToken ct = default)
+    public async Task<ProfileResponse?> UpdateMeAsync(
+        int authUserId,
+        UpdateProfileRequest request,
+        CancellationToken ct = default
+    )
     {
-        var driver = await _context.Drivers.FirstOrDefaultAsync(d => d.AuthUserId == authUserId, ct);
-        if (driver is null) return null;
+        var driver = await _context.Drivers.FirstOrDefaultAsync(
+            d => d.AuthUserId == authUserId,
+            ct
+        );
+        if (driver is null)
+            return null;
         driver.FullName = request.FullName.Trim();
-        driver.Country = string.IsNullOrWhiteSpace(request.Country) ? null : request.Country.ToUpperInvariant();
+        driver.Country = string.IsNullOrWhiteSpace(request.Country)
+            ? null
+            : request.Country.ToUpperInvariant();
         await _context.SaveChangesAsync(ct);
         return MapProfile(driver);
     }
@@ -54,7 +68,8 @@ public class DriverService : IDriverService
     public async Task<RatingResponse?> GetRatingAsync(int driverId, CancellationToken ct = default)
     {
         var driver = await _context.Drivers.FirstOrDefaultAsync(d => d.Id == driverId, ct);
-        if (driver is null) return null;
+        if (driver is null)
+            return null;
         return new RatingResponse(
             Rating: driver.Rating,
             Rank: driver.Rank,
@@ -65,17 +80,28 @@ public class DriverService : IDriverService
         );
     }
 
-    public async Task<PagedResponse<RatingHistoryResponse>?> GetRatingHistoryAsync(int driverId, int page = 1, int pageSize = 20, CancellationToken ct = default)
+    public async Task<PagedResponse<RatingHistoryResponse>?> GetRatingHistoryAsync(
+        int driverId,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default
+    )
     {
         var driverExists = await _context.Drivers.AnyAsync(d => d.Id == driverId, ct);
-        if (!driverExists) return null;
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 20;
-        if (pageSize > 100) pageSize = 100;
+        if (!driverExists)
+            return null;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 20;
+        if (pageSize > 100)
+            pageSize = 100;
 
-        var totalCount = await _context.RatingHistories.Where(h => h.DriverId == driverId).CountAsync(ct);
-        var items = await _context.RatingHistories
-            .Where(h => h.DriverId == driverId)
+        var totalCount = await _context
+            .RatingHistories.Where(h => h.DriverId == driverId)
+            .CountAsync(ct);
+        var items = await _context
+            .RatingHistories.Where(h => h.DriverId == driverId)
             .OrderByDescending(h => h.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -91,6 +117,12 @@ public class DriverService : IDriverService
             .ToListAsync(ct);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        return new PagedResponse<RatingHistoryResponse>(items, page, pageSize, totalCount, totalPages);
+        return new PagedResponse<RatingHistoryResponse>(
+            items,
+            page,
+            pageSize,
+            totalCount,
+            totalPages
+        );
     }
 }

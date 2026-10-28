@@ -36,18 +36,13 @@ public record RatingHistoryResponse(
     DateTime CreatedAt
 );
 
-public record PagedResponse<T>(
-    IReadOnlyList<T> Items,
-    int Page,
-    int PageSize,
-    int TotalCount,
-    int TotalPages
-);
-
 public class UpdateProfileRequest
 {
     [Required]
-    [RegularExpression(@"^[А-Яа-яA-Za-z]+\s[А-Яа-яA-Za-z]+$", ErrorMessage = "Имя и фамилия в формате 'Имя Фамилия'")]
+    [RegularExpression(
+        @"^[А-Яа-яA-Za-z]+\s[А-Яа-яA-Za-z]+$",
+        ErrorMessage = "Имя и фамилия в формате 'Имя Фамилия'"
+    )]
     public string FullName { get; set; } = null!;
 
     [MaxLength(2)]
