@@ -5,13 +5,12 @@ using DriverService.Modules.Drivers.Application;
 using DriverService.Modules.Drivers.Contracts;
 using DriverService.Modules.Drivers.Infrastructure;
 using DriverService.Modules.Rating.Application;
+using DriverService.Modules.Teams.Application;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using FluentValidation;
-using FluentValidation.AspNetCore;
-using MediatR;
-using AutoMapper;
 using Shared.Configuration;
 using Shared.Kafka;
 
@@ -26,8 +25,15 @@ var connectionString =
     );
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
-
-builder.Services.AddScoped<IDriverService, DriverService.Modules.Drivers.Application.DriverService>();
+builder.Services.AddScoped<
+    IDriverService,
+    DriverService.Modules.Drivers.Application.DriverService
+>();
+builder.Services.AddScoped<ITeamService, DriverService.Modules.Teams.Application.TeamService>();
+builder.Services.AddScoped<
+    ITeamEntryService,
+    DriverService.Modules.Teams.Application.TeamEntryService
+>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<KafkaConnection>();
@@ -86,7 +92,8 @@ builder.Services.AddCors(options =>
         policy =>
         {
             policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-        });
+        }
+    );
 });
 
 var app = builder.Build();

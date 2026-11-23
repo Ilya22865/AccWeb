@@ -8,12 +8,14 @@ namespace DriverService.Modules.Teams.Domain;
 [Index(nameof(Name), IsUnique = true)]
 public class Team : BaseEntity
 {
+    public const string DefaultAvatarUrl =
+        "https://www.svgrepo.com/show/452030/avatar-default.svg";
+
     private readonly List<TeamMember> _members = new();
     public IReadOnlyCollection<TeamMember> Members => _members.AsReadOnly();
     public string Name { get; private set; } = null!;
     public string Tag { get; private set; } = null!;
-    public string AvatarUrl { get; set; } =
-        "https://www.svgrepo.com/show/452030/avatar-default.svg";
+    public string AvatarUrl { get; private set; } = DefaultAvatarUrl;
     public int RacesCount { get; set; }
     public double AverageRating { get; set; } = 500;
     public int OwnerId { get; private set; }
@@ -22,13 +24,17 @@ public class Team : BaseEntity
 
     public static Team Create(string name, string tag, Driver owner)
     {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new DomainException("Team name cannot be empty");
+        if (string.IsNullOrWhiteSpace(tag))
+            throw new DomainException("Team tag cannot be empty");
+
         var team = new Team
         {
             Name = name.Trim(),
             Tag = tag.Trim().ToUpperInvariant(),
             Owner = owner,
             OwnerId = owner.Id,
-            AvatarUrl = "https://www.svgrepo.com/show/452030/avatar-default.svg",
         };
 
         team.AddMember(owner.Id, TeamRole.Owner);
@@ -37,6 +43,11 @@ public class Team : BaseEntity
 
     public TeamMember AddMember(int driverId, TeamRole role)
     {
+        if (driverId <= 0)
+            throw new DomainException("Driver id must be positive");
+        if (_members.Any(m => m.DriverId == driverId && m.LeftAt is null))
+            throw new ConflictException("Driver is already an active member of the team");
+
         var member = TeamMember.Create(this, driverId, role);
         _members.Add(member);
         return member;

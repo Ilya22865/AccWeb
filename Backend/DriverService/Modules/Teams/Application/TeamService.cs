@@ -127,53 +127,36 @@ public class TeamService : ITeamService
         return team.ToResponse();
     }
 
-    public async Task<TeamResponse?> RenameTeamAsync(
+    public async Task<TeamResponse?> UpdateTeamAsync(
         int teamId,
         int authUserId,
-        string name,
-        CancellationToken ct = default
-    )
-    {
-        var driver = await GetCurrentDriverAsync(authUserId, ct);
-        var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
-        await EnsureNameUniqueAsync(teamId, name, ct);
-
-        team.Rename(name, driver.Id);
-        await _context.SaveChangesAsync(ct);
-
-        return team.ToResponse();
-    }
-
-    public async Task<TeamResponse?> ChangeTagAsync(
-        int teamId,
-        int authUserId,
-        string tag,
-        CancellationToken ct = default
-    )
-    {
-        var driver = await GetCurrentDriverAsync(authUserId, ct);
-        var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
-        await EnsureTagUniqueAsync(teamId, tag, ct);
-
-        team.ChangeTag(tag, driver.Id);
-        await _context.SaveChangesAsync(ct);
-
-        return team.ToResponse();
-    }
-
-    public async Task<TeamResponse?> ChangeAvatarAsync(
-        int teamId,
-        int authUserId,
-        string avatarUrl,
+        UpdateTeamRequest request,
         CancellationToken ct = default
     )
     {
         var driver = await GetCurrentDriverAsync(authUserId, ct);
         var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
 
-        team.ChangeAvatar(avatarUrl, driver.Id);
-        await _context.SaveChangesAsync(ct);
+        // Проверяем владельца до запросов уникальности, иначе не-владелец
+        // может узнать, занято ли имя/тег (409 вместо 403).
+        team.EnsureOwner(driver.Id);
 
+        if (request.Name is not null)
+        {
+            await EnsureNameUniqueAsync(teamId, request.Name, ct);
+            team.Rename(request.Name, driver.Id);
+        }
+        if (request.Tag is not null)
+        {
+            await EnsureTagUniqueAsync(teamId, request.Tag, ct);
+            team.ChangeTag(request.Tag, driver.Id);
+        }
+
+        if (request.AvatarUrl is not null)
+        {
+            team.ChangeAvatar(request.AvatarUrl, driver.Id);
+        }
+        await _context.SaveChangesAsync(ct);
         return team.ToResponse();
     }
 
@@ -224,11 +207,7 @@ public class TeamService : ITeamService
         return team.ToResponse();
     }
 
-    public async Task<TeamResponse?> DeleteTeamAsync(
-        int teamId,
-        int authUserId,
-        CancellationToken ct = default
-    )
+    public async Task DeleteTeamAsync(int teamId, int authUserId, CancellationToken ct = default)
     {
         var driver = await GetCurrentDriverAsync(authUserId, ct);
         var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
@@ -237,8 +216,6 @@ public class TeamService : ITeamService
 
         _context.Teams.Remove(team);
         await _context.SaveChangesAsync(ct);
-
-        return team.ToResponse();
     }
 
     public async Task<TeamResponse?> GetMyTeamAsync(int authUserId, CancellationToken ct = default)
@@ -264,14 +241,32 @@ public class TeamService : ITeamService
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 10 : (pageSize > 100 ? 100 : pageSize);
 
-        var query = _context.TeamMembers.Where(tm => tm.TeamId == teamId && tm.LeftAt == null);
+        var teamExists = await _context.Teams.AnyAsync(t => t.Id == teamId, ct);
+        if (!teamExists)
+            throw new NotFoundException("Team not found");
+
+        var query = _context
+            .TeamMembers.AsNoTracking()
+            .Where(tm => tm.TeamId == teamId && tm.LeftAt == null);
 
         var totalCount = await query.CountAsync(ct);
         var items = await query
-            .OrderBy(q => q.Id)
+            .OrderBy(tm => tm.Role)
+            .ThenBy(tm => tm.JoinedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(tm => tm.ToMemberResponse())
+            .Select(tm => new TeamMemberResponse(
+                tm.Id,
+                tm.TeamId,
+                tm.DriverId,
+                tm.Driver.NickName,
+                tm.Driver.FullName,
+                tm.Driver.AvatarUrl,
+                tm.Driver.Rating,
+                tm.Role,
+                tm.JoinedAt,
+                tm.LeftAt
+            ))
             .ToListAsync(ct);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);

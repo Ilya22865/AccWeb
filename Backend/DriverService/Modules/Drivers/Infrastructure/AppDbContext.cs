@@ -13,6 +13,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>();
+    public DbSet<TeamEntry> TeamEntries => Set<TeamEntry>();
+    public DbSet<TeamEntryDriver> TeamEntryDrivers => Set<TeamEntryDriver>();
 
     // Проставляет UpdatedAt при добавлении и изменении сущностей.
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -70,5 +72,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .WithMany(d => d.OwnedTeams)
             .HasForeignKey(t => t.OwnerId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TeamEntry>(entry =>
+        {
+            entry
+                .HasIndex(e => new { e.TeamId, e.RaceId, e.Slot })
+                .IsUnique();
+            entry.Property(e => e.Name).HasMaxLength(TeamEntry.MaxNameLength).IsRequired();
+            entry
+                .Property(e => e.CarNumber)
+                .HasMaxLength(TeamEntry.MaxCarNumberLength);
+            entry
+                .HasOne(e => e.Team)
+                .WithMany()
+                .HasForeignKey(e => e.TeamId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entry.ToTable(t =>
+                t.HasCheckConstraint("CK_TeamEntries_Slot", "\"Slot\" BETWEEN 1 AND 2")
+            );
+        });
+
+        modelBuilder.Entity<TeamEntryDriver>(driver =>
+        {
+            driver.HasIndex(d => new { d.RaceId, d.DriverId }).IsUnique();
+            driver
+                .HasOne(d => d.TeamEntry)
+                .WithMany(e => e.Drivers)
+                .HasForeignKey(d => d.TeamEntryId)
+                .OnDelete(DeleteBehavior.Cascade);
+            driver
+                .HasOne(d => d.Driver)
+                .WithMany()
+                .HasForeignKey(d => d.DriverId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

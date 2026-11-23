@@ -171,6 +171,84 @@ namespace DriverService.Migrations
                     b.ToTable("Teams");
                 });
 
+            modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CarNumber")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId", "RaceId", "Slot")
+                        .IsUnique();
+
+                    b.ToTable("TeamEntries", t =>
+                        {
+                            t.HasCheckConstraint("CK_TeamEntries_Slot", "\"Slot\" BETWEEN 1 AND 2");
+                        });
+                });
+
+            modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamEntryDriver", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TeamEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId");
+
+                    b.HasIndex("TeamEntryId");
+
+                    b.HasIndex("RaceId", "DriverId")
+                        .IsUnique();
+
+                    b.ToTable("TeamEntryDrivers");
+                });
+
             modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamInvitation", b =>
                 {
                     b.Property<int>("Id")
@@ -273,6 +351,36 @@ namespace DriverService.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamEntry", b =>
+                {
+                    b.HasOne("DriverService.Modules.Teams.Domain.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamEntryDriver", b =>
+                {
+                    b.HasOne("DriverService.Modules.Drivers.Domain.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DriverService.Modules.Teams.Domain.TeamEntry", "TeamEntry")
+                        .WithMany("Drivers")
+                        .HasForeignKey("TeamEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("TeamEntry");
+                });
+
             modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamInvitation", b =>
                 {
                     b.HasOne("DriverService.Modules.Drivers.Domain.Driver", "InvitedByDriver")
@@ -331,6 +439,11 @@ namespace DriverService.Migrations
             modelBuilder.Entity("DriverService.Modules.Teams.Domain.Team", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("DriverService.Modules.Teams.Domain.TeamEntry", b =>
+                {
+                    b.Navigation("Drivers");
                 });
 #pragma warning restore 612, 618
         }

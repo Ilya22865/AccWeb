@@ -24,6 +24,10 @@ public static class TeamMappingExtensions
             teamMember.Id,
             teamMember.TeamId,
             teamMember.DriverId,
+            teamMember.Driver.NickName,
+            teamMember.Driver.FullName,
+            teamMember.Driver.AvatarUrl,
+            teamMember.Driver.Rating,
             teamMember.Role,
             teamMember.JoinedAt,
             teamMember.LeftAt
@@ -39,6 +43,27 @@ public static class TeamMappingExtensions
             teamInvitation.InvitedByDriverId,
             teamInvitation.RespondedAt,
             teamInvitation.Status
+        );
+    }
+
+    public static TeamEntryResponse ToEntryResponse(this TeamEntry teamEntry)
+    {
+        return new TeamEntryResponse(
+            teamEntry.Id,
+            teamEntry.TeamId,
+            teamEntry.RaceId,
+            teamEntry.Slot,
+            teamEntry.Name,
+            teamEntry.CarNumber,
+            teamEntry
+                .Drivers.Select(d => new TeamEntryDriverResponse(
+                    d.DriverId,
+                    d.Driver.NickName,
+                    d.Driver.FullName,
+                    d.Driver.AvatarUrl,
+                    d.Driver.Rating
+                ))
+                .ToList()
         );
     }
 }

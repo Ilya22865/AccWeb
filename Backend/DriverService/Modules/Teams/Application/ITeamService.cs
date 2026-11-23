@@ -16,22 +16,10 @@ public interface ITeamService
         CreateTeamRequest request,
         CancellationToken ct = default
     );
-    Task<TeamResponse?> RenameTeamAsync(
+    Task<TeamResponse?> UpdateTeamAsync(
         int teamId,
         int authUserId,
-        string name,
-        CancellationToken ct = default
-    );
-    Task<TeamResponse?> ChangeTagAsync(
-        int teamId,
-        int authUserId,
-        string tag,
-        CancellationToken ct = default
-    );
-    Task<TeamResponse?> ChangeAvatarAsync(
-        int teamId,
-        int authUserId,
-        string avatarUrl,
+        UpdateTeamRequest request,
         CancellationToken ct = default
     );
     Task<TeamResponse?> RemoveMemberAsync(
@@ -76,6 +64,6 @@ public interface ITeamService
         CancellationToken ct = default
     );
     Task<TeamResponse?> LeaveTeamAsync(int teamId, int authUserId, CancellationToken ct = default);
-    Task<TeamResponse?> DeleteTeamAsync(int teamId, int authUserId, CancellationToken ct = default);
+    Task DeleteTeamAsync(int teamId, int authUserId, CancellationToken ct = default);
     Task<TeamResponse?> GetMyTeamAsync(int authUserId, CancellationToken ct = default);
 }

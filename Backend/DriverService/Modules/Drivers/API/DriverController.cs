@@ -1,5 +1,6 @@
 using DriverService.Modules.Drivers.Application;
 using DriverService.Modules.Drivers.Contracts;
+using DriverService.Shared.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Auth;
@@ -8,18 +9,18 @@ namespace DriverService.Modules.Drivers.Api;
 
 [ApiController]
 [Route("api/[controller]")]
-public class DriverController : ControllerBase
+public class DriversController : ControllerBase
 {
     private readonly IDriverService _driverService;
 
-    public DriverController(IDriverService driverService)
+    public DriversController(IDriverService driverService)
     {
         _driverService = driverService;
     }
 
     [Authorize]
-    [HttpGet("getMe")]
-    public async Task<IActionResult> GetMe()
+    [HttpGet("me")]
+    public async Task<ActionResult<ProfileResponse>> GetMe()
     {
         if (User.GetUserId() is not int authUserId)
             return Unauthorized();
@@ -27,8 +28,8 @@ public class DriverController : ControllerBase
         return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<ProfileResponse>> GetById(int id)
     {
         var dto = await _driverService.GetByIdAsync(id);
         return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
@@ -36,11 +37,42 @@ public class DriverController : ControllerBase
 
     [Authorize]
     [HttpPut("updateMe")]
-    public async Task<IActionResult> UpdateMe([FromBody] UpdateProfileRequest request)
+    public async Task<ActionResult<ProfileResponse>> UpdateMe(
+        [FromBody] UpdateProfileRequest request
+    )
     {
         if (User.GetUserId() is not int authUserId)
             return Unauthorized();
         var dto = await _driverService.UpdateMeAsync(authUserId, request);
         return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
+    }
+
+    [HttpGet("{driverId:int}/ratingHistory")]
+    public async Task<ActionResult<PagedResponse<RatingHistoryResponse>>> GetRatingHistory(
+        [FromRoute] int driverId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default
+    )
+    {
+        var ratingHistoryResponse = await _driverService.GetRatingHistoryAsync(
+            driverId,
+            page,
+            pageSize,
+            ct
+        );
+        return ratingHistoryResponse is null
+            ? NotFound(new { message = "Driver not found" })
+            : Ok(ratingHistoryResponse);
+    }
+
+    [HttpGet("{driverId:int}/driverRating")]
+    public async Task<ActionResult<RatingResponse>> GetDriverRating(
+        [FromRoute] int driverId,
+        CancellationToken ct = default
+    )
+    {
+        var rating = await _driverService.GetRatingAsync(driverId, ct);
+        return rating is null ? NotFound(new { message = "Driver not found" }) : Ok(rating);
     }
 }

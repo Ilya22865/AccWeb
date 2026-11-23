@@ -23,7 +23,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             NotFoundException => StatusCodes.Status404NotFound,
             KeyNotFoundException => StatusCodes.Status404NotFound,
             ForbiddenException => StatusCodes.Status403Forbidden,
-            UnauthorizedAccessException => StatusCodes.Status403Forbidden,
+            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
             ConflictException => StatusCodes.Status409Conflict,
             DbUpdateException { InnerException: DbException { SqlState: "23505" } } =>
                 StatusCodes.Status409Conflict,

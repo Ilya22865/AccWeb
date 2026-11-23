@@ -17,6 +17,10 @@ public record TeamMemberResponse(
     int Id,
     int TeamId,
     int DriverId,
+    string NickName,
+    string? FullName,
+    string? AvatarUrl,
+    int Rating,
     TeamRole Role,
     DateTime JoinedAt,
     DateTime? LeftAt
@@ -52,4 +56,82 @@ public class CreateTeamRequest
     [MaxLength(3)]
     [RegularExpression(@"^[A-Za-z]{3}$")]
     public string Tag { get; set; } = null!;
+}
+
+public class UpdateTeamRequest
+{
+    [MaxLength(40)]
+    public string? Name { get; set; }
+
+    [MaxLength(3)]
+    [RegularExpression(@"^[A-Za-z]{3}$")]
+    public string? Tag { get; set; }
+
+    [Url]
+    [MaxLength(2048)]
+    public string? AvatarUrl { get; set; }
+}
+
+public class TransferOwnershipRequest
+{
+    [Range(1, int.MaxValue)]
+    public int NewOwnerDriverId { get; set; }
+}
+
+public class SendInvitationRequest
+{
+    [Range(1, int.MaxValue)]
+    public int InvitedDriverId { get; set; }
+}
+
+public class UpdateInvitationRequest
+{
+    public TeamInvitationStatus Status { get; set; }
+}
+
+public record TeamEntryDriverResponse(
+    int DriverId,
+    string NickName,
+    string? FullName,
+    string? AvatarUrl,
+    int Rating
+);
+
+public record TeamEntryResponse(
+    int Id,
+    int TeamId,
+    int RaceId,
+    int Slot,
+    string Name,
+    string? CarNumber,
+    IReadOnlyList<TeamEntryDriverResponse> Drivers
+);
+
+public class CreateTeamEntryRequest
+{
+    [Range(1, int.MaxValue)]
+    public int RaceId { get; set; }
+
+    [Range(1, 2)]
+    public int? Slot { get; set; }
+
+    [MaxLength(40)]
+    public string? Name { get; set; }
+
+    [MaxLength(10)]
+    public string? CarNumber { get; set; }
+
+    [Required]
+    public List<int> DriverIds { get; set; } = new();
+}
+
+public class UpdateTeamEntryRequest
+{
+    [MaxLength(40)]
+    public string? Name { get; set; }
+
+    [MaxLength(10)]
+    public string? CarNumber { get; set; }
+
+    public List<int>? DriverIds { get; set; }
 }
