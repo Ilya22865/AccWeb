@@ -1,6 +1,6 @@
 # Контекст сборки — каталог Backend (нужен проект Shared):
 #   docker build -f Backend/DriverService/Dockerfile Backend
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Сначала только csproj — слой restore кэшируется, пока не меняются зависимости.
