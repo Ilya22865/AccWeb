@@ -45,6 +45,40 @@ public class DriverService : IDriverService
         return driver is null ? null : MapProfile(driver);
     }
 
+    public async Task<PagedResponse<ProfileResponse>> GetAllAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        page = page < 1 ? 1 : page;
+        pageSize = pageSize < 1 ? 20 : (pageSize > 100 ? 100 : pageSize);
+
+        var query = _context.Drivers.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var pattern = $"%{term}%";
+            query = query.Where(d =>
+                EF.Functions.ILike(d.NickName, pattern)
+                || (d.FullName != null && EF.Functions.ILike(d.FullName, pattern))
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var drivers = await query
+            .OrderByDescending(d => d.Rating)
+            .ThenBy(d => d.NickName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+        var items = drivers.Select(MapProfile).ToList();
+
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        return new PagedResponse<ProfileResponse>(items, page, pageSize, totalCount, totalPages);
+    }
+
     public async Task<ProfileResponse?> UpdateMeAsync(
         int authUserId,
         UpdateProfileRequest request,

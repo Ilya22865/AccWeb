@@ -1,4 +1,5 @@
 using RaceDirectorService.Contracts;
+using RaceDirectorService.Domain;
 
 namespace RaceDirectorService.Application;
 
@@ -8,6 +9,7 @@ public interface IRaceService
         int page = 1,
         int pageSize = 20,
         bool includeCancelled = false,
+        RaceStatus? status = null,
         CancellationToken ct = default
     );
 

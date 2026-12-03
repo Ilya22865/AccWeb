@@ -40,6 +40,8 @@ TestResult.xml
 .env
 .env.*
 !.env.example
+!.env.production.example
+secrets/
 appsettings.*.local.json
 *.pfx
 *.p12

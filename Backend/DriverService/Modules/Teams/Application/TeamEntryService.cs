@@ -172,6 +172,7 @@ public class TeamEntryService : ITeamEntryService
     {
         var entry = await _context
             .TeamEntries.AsNoTracking()
+            .Include(e => e.Team)
             .Include(e => e.Drivers)
             .ThenInclude(d => d.Driver)
             .FirstOrDefaultAsync(e => e.Id == entryId && e.TeamId == teamId, ct);
@@ -201,9 +202,31 @@ public class TeamEntryService : ITeamEntryService
             query = query.Where(e => e.RaceId == raceId);
 
         var entries = await query
+            .Include(e => e.Team)
             .Include(e => e.Drivers)
             .ThenInclude(d => d.Driver)
             .OrderBy(e => e.RaceId)
+            .ThenBy(e => e.Slot)
+            .ToListAsync(ct);
+
+        return entries.Select(e => e.ToEntryResponse()).ToList();
+    }
+
+    public async Task<IReadOnlyList<TeamEntryResponse>> GetEntriesForRaceAsync(
+        int raceId,
+        CancellationToken ct = default
+    )
+    {
+        if (raceId <= 0)
+            throw new DomainException("Race id must be positive");
+
+        var entries = await _context
+            .TeamEntries.AsNoTracking()
+            .Where(e => e.RaceId == raceId)
+            .Include(e => e.Team)
+            .Include(e => e.Drivers)
+            .ThenInclude(d => d.Driver)
+            .OrderBy(e => e.Team.Name)
             .ThenBy(e => e.Slot)
             .ToListAsync(ct);
 
@@ -218,6 +241,7 @@ public class TeamEntryService : ITeamEntryService
     {
         var entry = await _context
             .TeamEntries.AsNoTracking()
+            .Include(e => e.Team)
             .Include(e => e.Drivers)
             .ThenInclude(d => d.Driver)
             .FirstOrDefaultAsync(e => e.Id == entryId && e.TeamId == teamId, ct);

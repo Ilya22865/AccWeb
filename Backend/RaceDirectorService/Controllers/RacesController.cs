@@ -1,5 +1,6 @@
 using RaceDirectorService.Application;
 using RaceDirectorService.Contracts;
+using RaceDirectorService.Domain;
 using Shared.Auth;
 using Shared.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -26,10 +27,11 @@ public class RacesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] bool includeCancelled = false,
+        [FromQuery] RaceStatus? status = null,
         CancellationToken ct = default
     )
     {
-        var races = await _raceService.GetAllAsync(page, pageSize, includeCancelled, ct);
+        var races = await _raceService.GetAllAsync(page, pageSize, includeCancelled, status, ct);
         return Ok(races);
     }
 

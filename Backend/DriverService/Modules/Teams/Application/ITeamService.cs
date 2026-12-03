@@ -8,6 +8,7 @@ public interface ITeamService
     Task<PagedResponse<TeamResponse>> GetAllTeamsAsync(
         int page = 1,
         int pageSize = 20,
+        string? search = null,
         CancellationToken ct = default
     );
     Task<TeamResponse?> GetTeamAsync(int teamId, CancellationToken ct = default);

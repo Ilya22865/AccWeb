@@ -103,6 +103,7 @@ public class UpdateInvitationRequest
 
 public record TeamEntryDriverResponse(
     int DriverId,
+    int AuthUserId,
     string NickName,
     string? FullName,
     string? Country,
@@ -113,6 +114,8 @@ public record TeamEntryDriverResponse(
 public record TeamEntryResponse(
     int Id,
     int TeamId,
+    string TeamName,
+    string TeamTag,
     int RaceId,
     int Slot,
     string Name,

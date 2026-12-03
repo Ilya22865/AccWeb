@@ -139,15 +139,26 @@ public class TeamService : ITeamService
     public async Task<PagedResponse<TeamResponse>> GetAllTeamsAsync(
         int page = 1,
         int pageSize = 20,
+        string? search = null,
         CancellationToken ct = default
     )
     {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? 20 : (pageSize > 100 ? 100 : pageSize);
 
-        var totalCount = await _context.Teams.CountAsync(ct);
-        var items = await _context
-            .Teams.OrderBy(t => t.Id)
+        var query = _context.Teams.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var pattern = $"%{term}%";
+            query = query.Where(t =>
+                EF.Functions.ILike(t.Name, pattern) || EF.Functions.ILike(t.Tag, pattern)
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(t => t.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(t => t.ToResponse())

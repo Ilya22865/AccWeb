@@ -52,6 +52,8 @@ public static class TeamMappingExtensions
         return new TeamEntryResponse(
             teamEntry.Id,
             teamEntry.TeamId,
+            teamEntry.Team?.Name ?? string.Empty,
+            teamEntry.Team?.Tag ?? string.Empty,
             teamEntry.RaceId,
             teamEntry.Slot,
             teamEntry.Name,
@@ -59,6 +61,7 @@ public static class TeamMappingExtensions
             teamEntry
                 .Drivers.Select(d => new TeamEntryDriverResponse(
                     d.DriverId,
+                    d.Driver.AuthUserId,
                     d.Driver.NickName,
                     d.Driver.FullName,
                     d.Driver.Country?.ToUpperInvariant(),

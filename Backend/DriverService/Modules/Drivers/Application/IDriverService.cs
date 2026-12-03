@@ -7,6 +7,12 @@ public interface IDriverService
 {
     Task<ProfileResponse?> GetMeAsync(int authUserId, CancellationToken ct = default);
     Task<ProfileResponse?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<PagedResponse<ProfileResponse>> GetAllAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        CancellationToken ct = default
+    );
     Task<ProfileResponse?> UpdateMeAsync(
         int authUserId,
         UpdateProfileRequest request,

@@ -110,7 +110,47 @@ public class RaceFinishedConsumer : KafkaConsumerBase<RaceFinishedEvent>
             ));
         }
 
+        await UpdateTeamStatsAsync(db, participants, ct);
+
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Обновляет счётчик гонок и средний рейтинг команд, участвовавших в заезде.
+    /// Средний рейтинг считается по активному составу уже после пересчёта Elo.
+    /// </summary>
+    private static async Task UpdateTeamStatsAsync(
+        AppDbContext db,
+        IReadOnlyCollection<Participant> participants,
+        CancellationToken ct
+    )
+    {
+        var teamIds = participants
+            .Where(p => p.TeamId > 0)
+            .Select(p => p.TeamId)
+            .Distinct()
+            .ToList();
+
+        if (teamIds.Count == 0)
+            return;
+
+        var teams = await db
+            .Teams.Where(t => teamIds.Contains(t.Id))
+            .Include(t => t.Members)
+            .ThenInclude(m => m.Driver)
+            .ToListAsync(ct);
+
+        foreach (var team in teams)
+        {
+            var activeRatings = team
+                .Members.Where(m => m.LeftAt is null)
+                .Select(m => m.Driver.Rating)
+                .ToArray();
+
+            team.RacesCount++;
+            if (activeRatings.Length > 0)
+                team.AverageRating = activeRatings.Average();
+        }
     }
 
     /// <summary>

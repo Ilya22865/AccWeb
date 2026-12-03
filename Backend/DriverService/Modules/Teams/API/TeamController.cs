@@ -214,14 +214,28 @@ public class TeamsController : ControllerBase
         return NoContent();
     }
 
+    [HttpGet("entries")]
+    public async Task<ActionResult<IReadOnlyList<TeamEntryResponse>>> GetEntriesForRace(
+        [FromQuery] int raceId,
+        CancellationToken ct = default
+    )
+    {
+        if (raceId <= 0)
+            return BadRequest(new { message = "raceId must be positive" });
+
+        var entries = await _teamEntryService.GetEntriesForRaceAsync(raceId, ct);
+        return Ok(entries);
+    }
+
     [HttpGet]
     public async Task<ActionResult<PagedResponse<TeamResponse>>> GetAllTeams(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
         CancellationToken ct = default
     )
     {
-        var teams = await _teamService.GetAllTeamsAsync(page, pageSize, ct);
+        var teams = await _teamService.GetAllTeamsAsync(page, pageSize, search, ct);
         return Ok(teams);
     }
 

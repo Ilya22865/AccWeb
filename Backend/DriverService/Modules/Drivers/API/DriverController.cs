@@ -29,6 +29,18 @@ public class DriversController : ControllerBase
         return dto is null ? throw new NotFoundException("Пилот не найден") : Ok(dto);
     }
 
+    [HttpGet]
+    public async Task<ActionResult<PagedResponse<ProfileResponse>>> GetAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var drivers = await _driverService.GetAllAsync(page, pageSize, search, ct);
+        return Ok(drivers);
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProfileResponse>> GetById(int id)
     {

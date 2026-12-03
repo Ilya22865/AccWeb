@@ -22,6 +22,7 @@ public class RaceService : IRaceService
         int page = 1,
         int pageSize = 20,
         bool includeCancelled = false,
+        RaceStatus? status = null,
         CancellationToken ct = default
     )
     {
@@ -29,7 +30,9 @@ public class RaceService : IRaceService
         pageSize = pageSize < 1 ? 20 : (pageSize > 100 ? 100 : pageSize);
 
         var query = _context.Races.AsNoTracking();
-        if (!includeCancelled)
+        if (status is not null)
+            query = query.Where(r => r.Status == status);
+        else if (!includeCancelled)
             query = query.Where(r => r.Status != RaceStatus.Cancelled);
 
         var totalCount = await query.CountAsync(ct);

@@ -10,6 +10,11 @@ public interface ITeamEntryService
         CancellationToken ct = default
     );
 
+    Task<IReadOnlyList<TeamEntryResponse>> GetEntriesForRaceAsync(
+        int raceId,
+        CancellationToken ct = default
+    );
+
     Task<TeamEntryResponse?> GetEntryAsync(
         int teamId,
         int entryId,

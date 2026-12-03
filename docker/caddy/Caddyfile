@@ -1,0 +1,51 @@
+# Reverse proxy для production: TLS от Let's Encrypt и маршрутизация API.
+# Домен берётся из переменной DOMAIN (.env).
+#
+# Caddy сам получает и продлевает сертификаты. Нужны открытые порты 80 и 443
+# и DNS A/AAAA-запись домена на этот сервер.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Служебные эндпоинты наружу не отдаём.
+	@internal path /internal /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	@auth path /api/auth /api/auth/*
+	handle @auth {
+		reverse_proxy auth:8080
+	}
+
+	@drivers path /api/drivers /api/drivers/*
+	handle @drivers {
+		reverse_proxy driver:8080
+	}
+
+	@teams path /api/teams /api/teams/*
+	handle @teams {
+		reverse_proxy driver:8080
+	}
+
+	@notifications path /api/notifications /api/notifications/*
+	handle @notifications {
+		reverse_proxy driver:8080
+	}
+
+	@races path /api/races /api/races/*
+	handle @races {
+		reverse_proxy racedirector:8080
+	}
+
+	# Всё остальное — статика SPA.
+	handle {
+		reverse_proxy frontend:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
