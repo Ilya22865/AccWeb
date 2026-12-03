@@ -20,4 +20,10 @@ public static class KafkaTopics
 
     // Топик для необработанных событий окончания гонок
     public const string RaceFinishedDlq = "race.finished.dlq";
+
+    // Топик события отмены гонки
+    public const string RaceCancelled = "race.cancelled";
+
+    // Dead-letter топик для необработанных событий отмены гонок
+    public const string RaceCancelledDlq = "race.cancelled.dlq";
 }

@@ -1,5 +1,6 @@
 using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Teams.Domain;
+using DriverService.Modules.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain;
 
@@ -9,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<RatingHistory> RatingHistories => Set<RatingHistory>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
@@ -44,8 +46,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<Driver>().HasIndex(d => d.AuthUserId).IsUnique();
         modelBuilder.Entity<Driver>().HasIndex(d => d.SteamId).IsUnique();
+        // Один пилот получает рейтинг за гонку только один раз (идемпотентность race.finished).
+        modelBuilder
+            .Entity<RatingHistory>()
+            .HasIndex(h => new { h.RaceId, h.DriverId })
+            .IsUnique();
         modelBuilder.Entity<Driver>().Property(d => d.Rating).HasDefaultValue(Driver.DefaultRating);
 
+        // Один пилот — одна активная команда (инвариант на уровне БД).
+        modelBuilder
+            .Entity<TeamMember>()
+            .HasIndex(m => m.DriverId)
+            .IsUnique()
+            .HasFilter("\"LeftAt\" IS NULL")
+            .HasDatabaseName("IX_TeamMembers_DriverId_Active");
         modelBuilder
             .Entity<TeamMember>()
             .HasIndex(m => new { m.TeamId, m.DriverId })
@@ -90,6 +104,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entry.ToTable(t =>
                 t.HasCheckConstraint("CK_TeamEntries_Slot", "\"Slot\" BETWEEN 1 AND 2")
             );
+        });
+
+        modelBuilder.Entity<Notification>(n =>
+        {
+            n.Property(x => x.Title).HasMaxLength(Notification.MaxTitleLength).IsRequired();
+            n.Property(x => x.Body).HasMaxLength(Notification.MaxBodyLength);
+            n.HasIndex(x => new { x.DriverId, x.ReadAt, x.CreatedAt });
+            n.HasOne<Driver>()
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<TeamEntryDriver>(driver =>

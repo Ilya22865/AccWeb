@@ -1,0 +1,36 @@
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /Backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      dotnet:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /Backend/AuthService
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /Backend/DriverService
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /Backend/RaceDirectorService
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

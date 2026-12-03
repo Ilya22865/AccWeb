@@ -9,6 +9,7 @@ namespace AuthService.Data
         public DbSet<User> Users => Set<User>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+        public DbSet<AuthCode> AuthCodes => Set<AuthCode>();
 
         // Проставляет UpdatedAt при добавлении и изменении сущностей.
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -38,6 +39,20 @@ namespace AuthService.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<User>().HasIndex(u => u.SteamId).IsUnique();
+
+            modelBuilder.Entity<RefreshToken>(token =>
+            {
+                token.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+                token.HasIndex(t => t.TokenHash).IsUnique();
+                token.HasIndex(t => t.FamilyId);
+                token.HasIndex(t => t.UserId);
+            });
+
+            modelBuilder.Entity<AuthCode>(code =>
+            {
+                code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
+                code.HasIndex(c => c.CodeHash).IsUnique();
+            });
 
             // Outbox: индекс для быстрого поиска неопубликованных сообщений.
             modelBuilder

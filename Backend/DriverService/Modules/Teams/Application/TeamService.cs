@@ -1,5 +1,7 @@
 using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Drivers.Infrastructure;
+using DriverService.Modules.Notifications;
+using DriverService.Modules.Races;
 using DriverService.Modules.Teams.Contracts;
 using DriverService.Modules.Teams.Domain;
 using DriverService.Shared.Contracts;
@@ -11,10 +13,12 @@ namespace DriverService.Modules.Teams.Application;
 public class TeamService : ITeamService
 {
     private readonly AppDbContext _context;
+    private readonly IRaceDirectorClient _races;
 
-    public TeamService(AppDbContext context)
+    public TeamService(AppDbContext context, IRaceDirectorClient races)
     {
         _context = context;
+        _races = races;
     }
 
     #region Вспомогательные методы (DRY)
@@ -70,6 +74,66 @@ public class TeamService : ITeamService
             throw new ConflictException($"Team with tag {tag} already exists");
     }
 
+    private async Task EnsureNoActiveTeamAsync(int driverId, string message, CancellationToken ct)
+    {
+        var inTeam = await _context.TeamMembers.AnyAsync(
+            m => m.DriverId == driverId && m.LeftAt == null,
+            ct
+        );
+        if (inTeam)
+            throw new ConflictException(message);
+    }
+
+    private async Task<Dictionary<int, string?>> GetRaceStatusesAsync(
+        IEnumerable<int> raceIds,
+        CancellationToken ct
+    )
+    {
+        var ids = raceIds.Where(id => id > 0).Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<int, string?>();
+
+        var statuses = await _races.GetStatusesAsync(ids, ct);
+        var result = ids.ToDictionary(id => id, _ => (string?)null);
+        foreach (var (raceId, status) in statuses)
+            result[raceId] = status;
+        return result;
+    }
+
+    /// <summary>
+    /// Убирает пилота из заявок команды на будущие гонки (пустую машину удаляет).
+    /// Если гонка уже идёт, состав менять нельзя — выход запрещается.
+    /// Завершённые, отменённые и удалённые гонки не трогаем.
+    /// </summary>
+    private async Task DetachDriverFromEntriesAsync(int teamId, int driverId, CancellationToken ct)
+    {
+        var entries = await _context
+            .TeamEntries.Include(e => e.Drivers)
+            .Where(e => e.TeamId == teamId && e.Drivers.Any(d => d.DriverId == driverId))
+            .ToListAsync(ct);
+        if (entries.Count == 0)
+            return;
+
+        var statuses = await GetRaceStatusesAsync(entries.Select(e => e.RaceId), ct);
+        if (statuses.Values.Any(st => st == RaceStatuses.InProgress))
+            throw new ConflictException(
+                "Cannot leave the team: the driver is entered in a race that is in progress"
+            );
+
+        foreach (var entry in entries)
+        {
+            if (statuses[entry.RaceId] is not (RaceStatuses.Scheduled or RaceStatuses.RegistrationClosed))
+                continue;
+
+            if (entry.Drivers.Count == 1)
+                _context.TeamEntries.Remove(entry);
+            else
+                _context.TeamEntryDrivers.RemoveRange(
+                    entry.Drivers.Where(d => d.DriverId == driverId)
+                );
+        }
+    }
+
     #endregion
 
     public async Task<PagedResponse<TeamResponse>> GetAllTeamsAsync(
@@ -106,6 +170,7 @@ public class TeamService : ITeamService
     )
     {
         var owner = await GetCurrentDriverAsync(authUserId, ct);
+        await EnsureNoActiveTeamAsync(owner.Id, "You are already a member of a team", ct);
 
         var trimmedName = request.Name.Trim();
         var normTag = request.Tag.Trim().ToUpperInvariant();
@@ -171,6 +236,7 @@ public class TeamService : ITeamService
         var team = await GetTeamOrThrowAsync(teamId, includeMembers: true, ct);
 
         team.RemoveMember(driverId, driver.Id);
+        await DetachDriverFromEntriesAsync(teamId, driverId, ct);
         await _context.SaveChangesAsync(ct);
 
         return team.ToResponse();
@@ -202,6 +268,7 @@ public class TeamService : ITeamService
         var team = await GetTeamOrThrowAsync(teamId, includeMembers: true, ct);
 
         team.LeaveMemberFromTheTeam(driver.Id);
+        await DetachDriverFromEntriesAsync(teamId, driver.Id, ct);
         await _context.SaveChangesAsync(ct);
 
         return team.ToResponse();
@@ -213,6 +280,16 @@ public class TeamService : ITeamService
         var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
 
         team.EnsureOwner(driver.Id);
+
+        // Заявки, участники и приглашения удаляются каскадом (FK ... ON DELETE CASCADE),
+        // но если команда заявлена на идущую гонку, удалять её нельзя.
+        var raceIds = await _context
+            .TeamEntries.Where(e => e.TeamId == teamId)
+            .Select(e => e.RaceId)
+            .ToListAsync(ct);
+        var statuses = await GetRaceStatusesAsync(raceIds, ct);
+        if (statuses.Values.Any(st => st == RaceStatuses.InProgress))
+            throw new ConflictException("Cannot delete the team while its race is in progress");
 
         _context.Teams.Remove(team);
         await _context.SaveChangesAsync(ct);
@@ -261,6 +338,7 @@ public class TeamService : ITeamService
                 tm.DriverId,
                 tm.Driver.NickName,
                 tm.Driver.FullName,
+                tm.Driver.Country,
                 tm.Driver.AvatarUrl,
                 tm.Driver.Rating,
                 tm.Role,
@@ -288,17 +366,40 @@ public class TeamService : ITeamService
         var driverExists = await _context.Drivers.AnyAsync(d => d.Id == invitedDriverId, ct);
         if (!driverExists)
             throw new NotFoundException("Driver not found");
-        var alreadyInvited = await _context.TeamInvitations.AnyAsync(
+        await EnsureNoActiveTeamAsync(
+            invitedDriverId,
+            "Driver is already a member of another team",
+            ct
+        );
+
+        var pending = await _context.TeamInvitations.FirstOrDefaultAsync(
             i =>
                 i.TeamId == teamId
                 && i.InvitedDriverId == invitedDriverId
                 && i.Status == TeamInvitationStatus.Invited,
             ct
         );
-        if (alreadyInvited)
-            throw new ConflictException("Driver already has a pending invitation");
+        if (pending is not null)
+        {
+            if (!pending.IsExpired(DateTime.UtcNow))
+                throw new ConflictException("Driver already has a pending invitation");
+
+            // Просроченное закрываем отдельным сохранением: уникальный индекс
+            // допускает только одно приглашение в статусе Invited на пару команда+пилот.
+            pending.Expire();
+            await _context.SaveChangesAsync(ct);
+        }
         var invitation = TeamInvitation.Create(teamId, invitedDriverId, owner.Id);
         _context.TeamInvitations.Add(invitation);
+        _context.Notifications.Add(
+            Notification.Create(
+                invitedDriverId,
+                NotificationType.InvitationReceived,
+                "Приглашение в команду",
+                $"{owner.NickName} приглашает вас в команду {team.Name} [{team.Tag}]. Приглашение действует 7 дней.",
+                teamId: teamId
+            )
+        );
         await _context.SaveChangesAsync(ct);
         return invitation.ToInvitationResponse();
     }
@@ -319,8 +420,22 @@ public class TeamService : ITeamService
         var team = await GetTeamOrThrowAsync(invitation.TeamId, includeMembers: true, ct);
         if (team.Members.Any(m => m.DriverId == invitedDriver.Id && m.LeftAt is null))
             throw new ConflictException("You are already a member of this team");
+        await EnsureNoActiveTeamAsync(
+            invitedDriver.Id,
+            "You are already a member of another team. Leave it first",
+            ct
+        );
         invitation.Accept();
         team.AddMember(invitedDriver.Id, TeamRole.Participant);
+        _context.Notifications.Add(
+            Notification.Create(
+                invitation.InvitedByDriverId,
+                NotificationType.InvitationAccepted,
+                "Приглашение принято",
+                $"{invitedDriver.NickName} вступил в команду {team.Name}",
+                teamId: team.Id
+            )
+        );
         await _context.SaveChangesAsync(ct);
         return invitation.ToInvitationResponse();
     }
@@ -338,6 +453,19 @@ public class TeamService : ITeamService
         if (invitation.InvitedDriverId != invitedDriver.Id)
             throw new ForbiddenException("This invitation belongs to another driver");
         invitation.Reject();
+        var teamName = await _context
+            .Teams.Where(t => t.Id == invitation.TeamId)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync(ct);
+        _context.Notifications.Add(
+            Notification.Create(
+                invitation.InvitedByDriverId,
+                NotificationType.InvitationRejected,
+                "Приглашение отклонено",
+                $"{invitedDriver.NickName} отклонил приглашение в команду {teamName}",
+                teamId: invitation.TeamId
+            )
+        );
         await _context.SaveChangesAsync(ct);
         return invitation.ToInvitationResponse();
     }
@@ -348,10 +476,15 @@ public class TeamService : ITeamService
     )
     {
         var driver = await GetCurrentDriverAsync(authUserId, ct);
+        var now = DateTime.UtcNow;
 
         return await _context
             .TeamInvitations.AsNoTracking()
-            .Where(i => i.InvitedDriverId == driver.Id && i.Status == TeamInvitationStatus.Invited)
+            .Where(i =>
+                i.InvitedDriverId == driver.Id
+                && i.Status == TeamInvitationStatus.Invited
+                && (i.ExpiresAt == null || i.ExpiresAt > now)
+            )
             .OrderByDescending(i => i.CreatedAt)
             .Select(i => new MyInvitationResponse(
                 i.Id,
@@ -361,8 +494,62 @@ public class TeamService : ITeamService
                 i.Team.AvatarUrl,
                 i.InvitedByDriverId,
                 i.InvitedByDriver.NickName,
-                i.CreatedAt
+                i.CreatedAt,
+                i.ExpiresAt
             ))
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<SentInvitationResponse>> GetSentInvitationsAsync(
+        int teamId,
+        int authUserId,
+        CancellationToken ct = default
+    )
+    {
+        var driver = await GetCurrentDriverAsync(authUserId, ct);
+        var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
+        team.EnsureOwner(driver.Id);
+        var now = DateTime.UtcNow;
+
+        return await _context
+            .TeamInvitations.AsNoTracking()
+            .Where(i => i.TeamId == teamId)
+            .OrderByDescending(i => i.CreatedAt)
+            .Take(50)
+            .Select(i => new SentInvitationResponse(
+                i.Id,
+                i.InvitedDriverId,
+                i.InvitedDriver.NickName,
+                i.Status == TeamInvitationStatus.Invited
+                && i.ExpiresAt != null
+                && i.ExpiresAt <= now
+                    ? TeamInvitationStatus.Expired
+                    : i.Status,
+                i.CreatedAt,
+                i.ExpiresAt,
+                i.RespondedAt
+            ))
+            .ToListAsync(ct);
+    }
+
+    public async Task CancelInvitationAsync(
+        int teamId,
+        int invitationId,
+        int authUserId,
+        CancellationToken ct = default
+    )
+    {
+        var driver = await GetCurrentDriverAsync(authUserId, ct);
+        var team = await GetTeamOrThrowAsync(teamId, includeMembers: false, ct);
+        team.EnsureOwner(driver.Id);
+
+        var invitation =
+            await _context.TeamInvitations.FirstOrDefaultAsync(
+                i => i.Id == invitationId && i.TeamId == teamId,
+                ct
+            ) ?? throw new NotFoundException("Invitation not found");
+
+        invitation.Cancel();
+        await _context.SaveChangesAsync(ct);
     }
 }

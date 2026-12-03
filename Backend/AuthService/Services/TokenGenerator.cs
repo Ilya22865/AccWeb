@@ -1,8 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using AuthService.Models;
-using Microsoft.IdentityModel.Tokens;
+using Shared.Auth;
 
 namespace AuthService.Services
 {
@@ -25,8 +24,8 @@ namespace AuthService.Services
         )
         {
             var jwtSettings = _configuration.GetSection("JwtSettings");
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
-            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+            // RS256, если задан приватный ключ; иначе HS256 для локальной разработки.
+            var credentials = JwtKeys.CreateSigningCredentials(_configuration);
 
             var claims = new[]
             {

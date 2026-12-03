@@ -2,6 +2,8 @@ using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Drivers.Infrastructure;
 using DriverService.Modules.Teams.Contracts;
 using DriverService.Modules.Teams.Domain;
+using DriverService.Modules.Notifications;
+using DriverService.Modules.Races;
 using Microsoft.EntityFrameworkCore;
 using Shared.Domain;
 
@@ -14,10 +16,37 @@ namespace DriverService.Modules.Teams.Application;
 public class TeamEntryService : ITeamEntryService
 {
     private readonly AppDbContext _context;
+    private readonly IRaceDirectorClient _races;
 
-    public TeamEntryService(AppDbContext context)
+    public TeamEntryService(AppDbContext context, IRaceDirectorClient races)
     {
         _context = context;
+        _races = races;
+    }
+
+    /// <summary>Гонка должна существовать и находиться в одном из допустимых статусов.</summary>
+    private async Task<RaceInfo> EnsureRaceAllowsAsync(
+        int raceId,
+        CancellationToken ct,
+        bool requireOpenRegistration
+    )
+    {
+        var race = await _races.GetRaceAsync(raceId, ct);
+        if (race is null)
+            throw new NotFoundException("Race not found");
+
+        var allowed = requireOpenRegistration
+            ? race.Status == RaceStatuses.Scheduled
+            : race.Status is RaceStatuses.Scheduled or RaceStatuses.RegistrationClosed;
+
+        if (!allowed)
+            throw new ConflictException(
+                requireOpenRegistration
+                    ? $"Registration is not open for this race (status: {race.Status})"
+                    : $"Entries cannot be changed: race status is {race.Status}"
+            );
+
+        return race;
     }
 
     private async Task<Driver> GetCurrentDriverAsync(int authUserId, CancellationToken ct)
@@ -207,6 +236,8 @@ public class TeamEntryService : ITeamEntryService
         var team = await GetTeamOrThrowAsync(teamId, ct);
         team.EnsureOwner(actor.Id);
 
+        var race = await EnsureRaceAllowsAsync(request.RaceId, ct, requireOpenRegistration: true);
+
         var driverIds = NormalizeDriverIds(request.DriverIds);
         EnsureDriversAreActiveMembers(team, driverIds);
         await EnsureDriversAreFreeInRaceAsync(request.RaceId, driverIds, null, ct);
@@ -229,6 +260,23 @@ public class TeamEntryService : ITeamEntryService
         );
 
         _context.TeamEntries.Add(entry);
+
+        // Пилоты экипажа узнают, что их заявили (кроме самого заявителя).
+        var raceTitle = string.IsNullOrWhiteSpace(race.Name) ? $"#{race.Id}" : race.Name;
+        foreach (var driverId in driverIds.Where(id => id != actor.Id))
+        {
+            _context.Notifications.Add(
+                Notification.Create(
+                    driverId,
+                    NotificationType.EntryConfirmed,
+                    "Вас заявили на гонку",
+                    $"Команда {team.Name} заявила вас на гонку {raceTitle}",
+                    teamId: teamId,
+                    raceId: race.Id
+                )
+            );
+        }
+
         await _context.SaveChangesAsync(ct);
 
         return await ReloadAsync(teamId, entry.Id, ct);
@@ -247,6 +295,7 @@ public class TeamEntryService : ITeamEntryService
         team.EnsureOwner(actor.Id);
 
         var entry = await GetEntryOrThrowAsync(teamId, entryId, ct);
+        await EnsureRaceAllowsAsync(entry.RaceId, ct, requireOpenRegistration: false);
 
         if (request.Name is not null)
             entry.Rename(request.Name);
@@ -282,6 +331,7 @@ public class TeamEntryService : ITeamEntryService
         team.EnsureOwner(actor.Id);
 
         var entry = await GetEntryOrThrowAsync(teamId, entryId, ct);
+        await EnsureRaceAllowsAsync(entry.RaceId, ct, requireOpenRegistration: false);
         _context.TeamEntries.Remove(entry);
         await _context.SaveChangesAsync(ct);
     }

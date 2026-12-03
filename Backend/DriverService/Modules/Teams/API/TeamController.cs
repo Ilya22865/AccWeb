@@ -4,6 +4,7 @@ using DriverService.Shared.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Auth;
+using Shared.Domain;
 
 namespace DriverService.Modules.Teams.Api;
 
@@ -29,7 +30,7 @@ public class TeamsController : ControllerBase
     {
         var teamResponse = await _teamService.GetMyTeamAsync(GetCurrentUserId(), ct);
         return teamResponse is null
-            ? NotFound(new { message = "You are not a member of any team" })
+            ? throw new NotFoundException("You are not a member of any team")
             : Ok(teamResponse);
     }
 
@@ -50,7 +51,7 @@ public class TeamsController : ControllerBase
     )
     {
         var team = await _teamService.GetTeamAsync(teamId, ct);
-        return team is null ? NotFound(new { message = "Team not found" }) : Ok(team);
+        return team is null ? throw new NotFoundException("Team not found") : Ok(team);
     }
 
     [Authorize]
@@ -124,7 +125,7 @@ public class TeamsController : ControllerBase
     )
     {
         var entry = await _teamEntryService.GetEntryAsync(teamId, entryId, ct);
-        return entry is null ? NotFound(new { message = "Entry not found" }) : Ok(entry);
+        return entry is null ? throw new NotFoundException("Entry not found") : Ok(entry);
     }
 
     [Authorize]
@@ -222,6 +223,25 @@ public class TeamsController : ControllerBase
     {
         var teams = await _teamService.GetAllTeamsAsync(page, pageSize, ct);
         return Ok(teams);
+    }
+
+    [Authorize]
+    [HttpGet("{teamId:int}/invitations")]
+    public async Task<ActionResult<IReadOnlyList<SentInvitationResponse>>> GetSentInvitations(
+        [FromRoute] int teamId,
+        CancellationToken ct = default
+    ) => Ok(await _teamService.GetSentInvitationsAsync(teamId, GetCurrentUserId(), ct));
+
+    [Authorize]
+    [HttpDelete("{teamId:int}/invitations/{invitationId:int}")]
+    public async Task<IActionResult> CancelInvitation(
+        [FromRoute] int teamId,
+        [FromRoute] int invitationId,
+        CancellationToken ct = default
+    )
+    {
+        await _teamService.CancelInvitationAsync(teamId, invitationId, GetCurrentUserId(), ct);
+        return NoContent();
     }
 
     [Authorize]

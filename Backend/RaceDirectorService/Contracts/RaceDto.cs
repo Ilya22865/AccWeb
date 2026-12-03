@@ -49,6 +49,33 @@ public class UpdateRaceRequest
 
     [MaxLength(Race.MaxDescriptionLength)]
     public string? Description { get; set; }
-
-    public RaceStatus? Status { get; set; }
 }
+
+public class RaceResultItem
+{
+    [Range(1, int.MaxValue)]
+    public int AuthUserId { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int TeamId { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int Position { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int? BestLapMs { get; set; }
+}
+
+public class FinishRaceRequest
+{
+    [Required]
+    [MinLength(1)]
+    public List<RaceResultItem> Results { get; set; } = new();
+}
+
+public record RaceResultResponse(
+    int AuthUserId,
+    int TeamId,
+    int Position,
+    int? BestLapMs
+);

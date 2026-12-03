@@ -2,7 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using RaceDirectorService.Contracts;
 using RaceDirectorService.Data;
 using RaceDirectorService.Domain;
+using System.Text.Json;
 using Shared.Domain;
+using Shared.Events;
+using Shared.Kafka;
 
 namespace RaceDirectorService.Application;
 
@@ -57,6 +60,21 @@ public class RaceService : IRaceService
         return race is null ? null : ToResponse(race);
     }
 
+    public async Task<IReadOnlyDictionary<int, string>> GetStatusesAsync(
+        IReadOnlyCollection<int> raceIds,
+        CancellationToken ct = default
+    )
+    {
+        var ids = raceIds.Where(id => id > 0).Distinct().Take(200).ToArray();
+        if (ids.Length == 0)
+            return new Dictionary<int, string>();
+
+        return await _context
+            .Races.AsNoTracking()
+            .Where(r => ids.Contains(r.Id))
+            .ToDictionaryAsync(r => r.Id, r => r.Status.ToString(), ct);
+    }
+
     public async Task<RaceResponse> CreateAsync(
         int authUserId,
         CreateRaceRequest request,
@@ -99,7 +117,6 @@ public class RaceService : IRaceService
             request.StartsAt,
             request.Laps,
             request.Description,
-            request.Status,
             authUserId,
             isAdmin
         );
@@ -119,10 +136,95 @@ public class RaceService : IRaceService
         if (race is null)
             throw new NotFoundException("Race not found");
 
-        race.EnsureCanEdit(authUserId, isAdmin);
+        race.EnsureCanDelete(authUserId, isAdmin);
         _context.Races.Remove(race);
         await _context.SaveChangesAsync(ct);
     }
+
+    public Task<RaceResponse> CloseRegistrationAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default) =>
+        TransitionAsync(raceId, r => r.CloseRegistration(authUserId, isAdmin), ct);
+
+    public Task<RaceResponse> OpenRegistrationAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default) =>
+        TransitionAsync(raceId, r => r.OpenRegistration(authUserId, isAdmin), ct);
+
+    public Task<RaceResponse> StartAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default) =>
+        TransitionAsync(raceId, r => r.Start(authUserId, isAdmin), ct);
+
+    public Task<RaceResponse> CancelAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default) =>
+        TransitionAsync(
+            raceId,
+            r =>
+            {
+                r.Cancel(authUserId, isAdmin);
+                AddToOutbox(KafkaTopics.RaceCancelled, new RaceCancelledEvent(r.Id));
+            },
+            ct
+        );
+
+    public Task<RaceResponse> FinishAsync(
+        int raceId,
+        int authUserId,
+        bool isAdmin,
+        FinishRaceRequest request,
+        CancellationToken ct = default
+    ) =>
+        TransitionAsync(
+            raceId,
+            r =>
+            {
+                var results = request
+                    .Results.Select(x =>
+                        RaceResult.Create(x.AuthUserId, x.TeamId, x.Position, x.BestLapMs)
+                    )
+                    .ToList();
+
+                r.Finish(results, authUserId, isAdmin);
+
+                var participants = results
+                    .OrderBy(x => x.Position)
+                    .Select(x => new Participant(x.AuthUserId, x.Position, x.TeamId))
+                    .ToList();
+                AddToOutbox(KafkaTopics.RaceFinished, new RaceFinishedEvent(r.Id, participants));
+            },
+            ct
+        );
+
+    public async Task<IReadOnlyList<RaceResultResponse>> GetResultsAsync(
+        int raceId,
+        CancellationToken ct = default
+    )
+    {
+        if (!await _context.Races.AnyAsync(r => r.Id == raceId, ct))
+            throw new NotFoundException("Race not found");
+
+        return await _context
+            .RaceResults.AsNoTracking()
+            .Where(x => x.RaceId == raceId)
+            .OrderBy(x => x.Position)
+            .Select(x => new RaceResultResponse(x.AuthUserId, x.TeamId, x.Position, x.BestLapMs))
+            .ToListAsync(ct);
+    }
+
+    // Меняет статус и пишет событие в outbox одним SaveChanges, т.е. в одной транзакции.
+    private async Task<RaceResponse> TransitionAsync(
+        int raceId,
+        Action<Race> action,
+        CancellationToken ct
+    )
+    {
+        var race = await _context.Races.FirstOrDefaultAsync(r => r.Id == raceId, ct);
+        if (race is null)
+            throw new NotFoundException("Race not found");
+
+        action(race);
+        await _context.SaveChangesAsync(ct);
+        return ToResponse(race);
+    }
+
+    private void AddToOutbox<T>(string topic, T @event) =>
+        _context.OutboxMessages.Add(
+            new OutboxMessage { Topic = topic, Payload = JsonSerializer.Serialize(@event) }
+        );
 
     private static RaceResponse ToResponse(Race race) =>
         new(

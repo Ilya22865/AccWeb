@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -6,11 +5,18 @@ using Microsoft.IdentityModel.Tokens;
 using RaceDirectorService.Application;
 using RaceDirectorService.Data;
 using RaceDirectorService.Infrastructure;
+using Shared.AspNetCore;
+using Shared.Auth;
 using Shared.Configuration;
+using Shared.Health;
+using Shared.Kafka;
+using Shared.Observability;
+using Shared.Ops;
 
 var builder = WebApplication.CreateBuilder(args);
 
 DotEnv.Load(builder.Configuration, "RACES_CONNECTION_STRING");
+builder.Logging.AddAccWebLogging(builder.Configuration);
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")
@@ -20,20 +26,26 @@ var connectionString =
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IRaceService, RaceService>();
+builder.Services.AddSingleton<KafkaConnection>();
+builder.Services.AddAccWebObservability(builder.Configuration, "racedirector-service");
+builder.Services.AddHostedService<OutboxPublisher>();
+builder.Services.AddAccWebOutboxMonitoring<AppDbContext>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var key = jwtSettings["Key"];
 var issuer = jwtSettings["Issuer"];
 var audience = jwtSettings["Audience"];
 
-if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(issuer) || string.IsNullOrEmpty(audience))
+if (string.IsNullOrEmpty(issuer) || string.IsNullOrEmpty(audience))
 {
     throw new InvalidOperationException(
-        "JWT settings not configured. Задай JWT_KEY/JWT_ISSUER/JWT_AUDIENCE в .env."
+        "JWT settings not configured. Задай JWT_ISSUER/JWT_AUDIENCE в .env."
     );
 }
+
+var validationKeys = JwtKeys.GetValidationKeys(builder.Configuration);
+var useRsa = validationKeys.Any(k => k is RsaSecurityKey);
 
 builder
     .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -47,7 +59,11 @@ builder
             ValidAudience = audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+            IssuerSigningKeys = validationKeys,
+            ValidAlgorithms = useRsa
+                ? [SecurityAlgorithms.RsaSha256]
+                : [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromSeconds(30),
         };
     });
 
@@ -62,20 +78,25 @@ builder
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy(
-        "AllowFrontend",
-        policy =>
-        {
-            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-        }
-    );
-});
+builder.Services.AddAccWebCors(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddAccWebRateLimiting(builder.Configuration);
+builder.Services.AddAccWebHealthChecks<AppDbContext>();
 
 var app = builder.Build();
 
+// Отдельный режим для migration job: применить миграции и выйти.
+if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
+{
+    using var migrationScope = app.Services.CreateScope();
+    migrationScope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    return;
+}
+
+app.UseAccWebProxy();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestMetricsMiddleware>();
 app.UseExceptionHandler();
+app.UseAccWebSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -84,8 +105,19 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapOutboxOps<AppDbContext>(app.Configuration);
+
+// Для docker/CI: применить миграции при старте (MIGRATE_ON_STARTUP=true).
+if (app.Configuration.GetValue<bool>("MigrateOnStartup"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    migrationScope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
+app.MapAccWebHealthChecks();
 
 app.Run();

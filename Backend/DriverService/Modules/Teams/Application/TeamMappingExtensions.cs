@@ -26,6 +26,7 @@ public static class TeamMappingExtensions
             teamMember.DriverId,
             teamMember.Driver.NickName,
             teamMember.Driver.FullName,
+            teamMember.Driver.Country?.ToUpperInvariant(),
             teamMember.Driver.AvatarUrl,
             teamMember.Driver.Rating,
             teamMember.Role,
@@ -60,6 +61,7 @@ public static class TeamMappingExtensions
                     d.DriverId,
                     d.Driver.NickName,
                     d.Driver.FullName,
+                    d.Driver.Country?.ToUpperInvariant(),
                     d.Driver.AvatarUrl,
                     d.Driver.Rating
                 ))

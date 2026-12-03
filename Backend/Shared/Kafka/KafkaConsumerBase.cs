@@ -2,6 +2,7 @@ using System.Text.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Shared.Observability;
 
 namespace Shared.Kafka;
 
@@ -40,6 +41,7 @@ public abstract class KafkaConsumerBase<TEvent> : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await _kafka.EnsureTopicExistsAsync(Topic, ct: stoppingToken);
+        await _kafka.EnsureTopicExistsAsync(DlqTopic, ct: stoppingToken);
 
         using var consumer = _kafka.CreateConsumer(GroupId);
         consumer.Subscribe(Topic);
@@ -103,7 +105,14 @@ public abstract class KafkaConsumerBase<TEvent> : BackgroundService
                     JsonSerializer.Deserialize<TEvent>(result.Message.Value)
                     ?? throw new Exception("Failed to deserialize event");
 
+                using var activity = AccWebMetrics.ActivitySource.StartActivity(
+                    $"consume {Topic}"
+                );
+                activity?.SetTag("messaging.system", "kafka");
+                activity?.SetTag("messaging.destination", Topic);
+
                 await HandleAsync(@event, ct);
+                AccWebMetrics.KafkaProcessed.Add(1);
                 return ProcessOutcome.Handled;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -124,6 +133,8 @@ public abstract class KafkaConsumerBase<TEvent> : BackgroundService
                     );
 
                     var parked = await TrySendToDlqAsync(result, ex, ct);
+                    if (parked)
+                        AccWebMetrics.KafkaDeadLettered.Add(1);
                     return parked ? ProcessOutcome.Handled : ProcessOutcome.NotHandled;
                 }
 

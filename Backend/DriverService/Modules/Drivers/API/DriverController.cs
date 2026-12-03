@@ -4,6 +4,7 @@ using DriverService.Shared.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Auth;
+using Shared.Domain;
 
 namespace DriverService.Modules.Drivers.Api;
 
@@ -25,17 +26,18 @@ public class DriversController : ControllerBase
         if (User.GetUserId() is not int authUserId)
             return Unauthorized();
         var dto = await _driverService.GetMeAsync(authUserId);
-        return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
+        return dto is null ? throw new NotFoundException("Пилот не найден") : Ok(dto);
     }
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProfileResponse>> GetById(int id)
     {
         var dto = await _driverService.GetByIdAsync(id);
-        return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
+        return dto is null ? throw new NotFoundException("Пилот не найден") : Ok(dto);
     }
 
     [Authorize]
+    [HttpPut("me")]
     [HttpPut("updateMe")]
     public async Task<ActionResult<ProfileResponse>> UpdateMe(
         [FromBody] UpdateProfileRequest request
@@ -44,7 +46,7 @@ public class DriversController : ControllerBase
         if (User.GetUserId() is not int authUserId)
             return Unauthorized();
         var dto = await _driverService.UpdateMeAsync(authUserId, request);
-        return dto is null ? NotFound(new { message = "Пилот не найден" }) : Ok(dto);
+        return dto is null ? throw new NotFoundException("Пилот не найден") : Ok(dto);
     }
 
     [HttpGet("{driverId:int}/ratingHistory")]
@@ -62,7 +64,7 @@ public class DriversController : ControllerBase
             ct
         );
         return ratingHistoryResponse is null
-            ? NotFound(new { message = "Driver not found" })
+            ? throw new NotFoundException("Driver not found")
             : Ok(ratingHistoryResponse);
     }
 
@@ -73,6 +75,6 @@ public class DriversController : ControllerBase
     )
     {
         var rating = await _driverService.GetRatingAsync(driverId, ct);
-        return rating is null ? NotFound(new { message = "Driver not found" }) : Ok(rating);
+        return rating is null ? throw new NotFoundException("Driver not found") : Ok(rating);
     }
 }

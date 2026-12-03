@@ -25,4 +25,7 @@ public class OutboxMessage
 
     [MaxLength(1000)]
     public string? LastError { get; set; }
+
+    /// <summary>Сообщение исчерпало попытки и больше не публикуется (DLQ-эквивалент).</summary>
+    public DateTime? DeadLetteredAt { get; set; }
 }

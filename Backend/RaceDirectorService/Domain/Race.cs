@@ -2,12 +2,17 @@ using Shared.Domain;
 
 namespace RaceDirectorService.Domain;
 
+/// <summary>
+/// Значения заданы явно: в БД статус хранится числом, порядок менять нельзя.
+/// Scheduled — регистрация открыта; RegistrationClosed — заявки закрыты, ждём старта.
+/// </summary>
 public enum RaceStatus
 {
-    Scheduled,
-    InProgress,
-    Finished,
-    Cancelled,
+    Scheduled = 0,
+    InProgress = 1,
+    Finished = 2,
+    Cancelled = 3,
+    RegistrationClosed = 4,
 }
 
 /// <summary>
@@ -63,12 +68,13 @@ public class Race : BaseEntity
         DateTime? startsAt,
         int? laps,
         string? description,
-        RaceStatus? status,
         int actorAuthUserId,
         bool isAdmin
     )
     {
         EnsureCanEdit(actorAuthUserId, isAdmin);
+        if (Status is not (RaceStatus.Scheduled or RaceStatus.RegistrationClosed))
+            throw new ConflictException($"Race cannot be edited in status {Status}");
 
         if (name is not null)
             Name = NormalizeName(name);
@@ -80,12 +86,86 @@ public class Race : BaseEntity
             Laps = NormalizeLaps(laps.Value);
         if (description is not null)
             Description = NormalizeDescription(description);
-        if (status is not null)
+    }
+
+    public bool IsRegistrationOpen => Status == RaceStatus.Scheduled;
+
+    private readonly List<RaceResult> _results = new();
+    public IReadOnlyList<RaceResult> Results => _results;
+
+    public void CloseRegistration(int actorAuthUserId, bool isAdmin)
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        EnsureStatus(RaceStatus.Scheduled, "close registration");
+        Status = RaceStatus.RegistrationClosed;
+    }
+
+    public void OpenRegistration(int actorAuthUserId, bool isAdmin)
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        EnsureStatus(RaceStatus.RegistrationClosed, "open registration");
+        Status = RaceStatus.Scheduled;
+    }
+
+    public void Start(int actorAuthUserId, bool isAdmin)
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        EnsureStatus(RaceStatus.Scheduled, "start", RaceStatus.RegistrationClosed);
+        Status = RaceStatus.InProgress;
+    }
+
+    public void Cancel(int actorAuthUserId, bool isAdmin)
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        EnsureStatus(
+            RaceStatus.Scheduled,
+            "cancel",
+            RaceStatus.RegistrationClosed,
+            RaceStatus.InProgress
+        );
+        Status = RaceStatus.Cancelled;
+    }
+
+    /// <summary>
+    /// Завершает гонку и фиксирует результаты. Позиции должны идти подряд с 1 без пропусков,
+    /// пилот может встречаться только один раз.
+    /// </summary>
+    public void Finish(
+        IReadOnlyCollection<RaceResult> results,
+        int actorAuthUserId,
+        bool isAdmin
+    )
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        EnsureStatus(RaceStatus.InProgress, "finish");
+
+        if (results.Count == 0)
+            throw new DomainException("Race results cannot be empty");
+        if (results.Select(r => r.AuthUserId).Distinct().Count() != results.Count)
+            throw new DomainException("A driver can appear in the results only once");
+
+        var positions = results.Select(r => r.Position).OrderBy(p => p).ToArray();
+        for (var i = 0; i < positions.Length; i++)
         {
-            if (!Enum.IsDefined(status.Value))
-                throw new DomainException("Unknown race status");
-            Status = status.Value;
+            if (positions[i] != i + 1)
+                throw new DomainException("Positions must be unique and go 1..N without gaps");
         }
+
+        _results.AddRange(results);
+        Status = RaceStatus.Finished;
+    }
+
+    public void EnsureCanDelete(int actorAuthUserId, bool isAdmin)
+    {
+        EnsureCanEdit(actorAuthUserId, isAdmin);
+        if (Status is RaceStatus.InProgress or RaceStatus.Finished)
+            throw new ConflictException($"Race in status {Status} cannot be deleted");
+    }
+
+    private void EnsureStatus(RaceStatus expected, string action, params RaceStatus[] alsoAllowed)
+    {
+        if (Status != expected && !alsoAllowed.Contains(Status))
+            throw new ConflictException($"Cannot {action}: race is {Status}");
     }
 
     public void EnsureCanEdit(int actorAuthUserId, bool isAdmin)
@@ -122,12 +202,18 @@ public class Race : BaseEntity
         if (startsAt == default)
             throw new DomainException("Race start time is required");
 
-        return startsAt.Kind switch
+        var utc = startsAt.Kind switch
         {
             DateTimeKind.Utc => startsAt,
             DateTimeKind.Local => startsAt.ToUniversalTime(),
             _ => DateTime.SpecifyKind(startsAt, DateTimeKind.Utc),
         };
+
+        // Гонку нельзя создать/перенести в прошлое: иначе заявки и старт теряют смысл.
+        if (utc <= DateTime.UtcNow)
+            throw new DomainException("Race start time must be in the future");
+
+        return utc;
     }
 
     private static int NormalizeLaps(int laps)

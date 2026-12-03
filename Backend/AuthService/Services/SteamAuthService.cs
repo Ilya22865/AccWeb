@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Xml.Linq;
 
 namespace AuthService.Services;
@@ -32,7 +33,7 @@ public class SteamAuthService : ISteamAuthService
     }
 
     // Формирует URL редиректа на страницу входа Steam.
-    public string BuildLoginUrl()
+    public string BuildLoginUrl(string state)
     {
         var realm =
             _configuration["Steam:Realm"]
@@ -45,11 +46,16 @@ public class SteamAuthService : ISteamAuthService
                 "Steam:ReturnUrl не задан. Проверь STEAM_RETURN_URL в .env."
             );
 
+        // Steam возвращает return_to без изменений, поэтому state доедет до callback.
+        var separator = returnTo.Contains('?') ? '&' : '?';
+        var returnToWithState =
+            $"{returnTo}{separator}state={Uri.EscapeDataString(state)}";
+
         var parameters = new Dictionary<string, string>
         {
             ["openid.ns"] = OpenIdNs,
             ["openid.mode"] = "checkid_setup",
-            ["openid.return_to"] = returnTo,
+            ["openid.return_to"] = returnToWithState,
             ["openid.realm"] = realm,
             ["openid.identity"] = IdentifierSelect,
             ["openid.claimed_id"] = IdentifierSelect,
@@ -66,8 +72,25 @@ public class SteamAuthService : ISteamAuthService
     }
 
     // Проверяет ответ Steam OpenID и возвращает профиль игрока либо null при неудаче.
-    public async Task<SteamProfile?> ValidateCallbackAsync(IQueryCollection query)
+    public async Task<SteamProfile?> ValidateCallbackAsync(
+        IQueryCollection query,
+        string? expectedState
+    )
     {
+        // Login CSRF: state из URL должен совпасть с HttpOnly-cookie, которую мы выставили.
+        var state = query["state"].ToString();
+        if (
+            string.IsNullOrEmpty(expectedState)
+            || !CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(state),
+                System.Text.Encoding.UTF8.GetBytes(expectedState)
+            )
+        )
+        {
+            _logger.LogWarning("Steam callback: state отсутствует или не совпадает");
+            return null;
+        }
+
         // Собираем все openid.* параметры, которые вернул Steam.
         var form = new Dictionary<string, string>();
         foreach (var (key, value) in query)

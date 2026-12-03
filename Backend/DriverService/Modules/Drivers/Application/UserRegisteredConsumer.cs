@@ -28,10 +28,21 @@ public class UserRegisteredConsumer : KafkaConsumerBase<UserRegisteredEvent>
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var exists = await db.Drivers.AnyAsync(d => d.AuthUserId == @event.AuthUserId, ct);
-        if (exists)
+        var driver = await db.Drivers.FirstOrDefaultAsync(
+            d => d.AuthUserId == @event.AuthUserId,
+            ct
+        );
+
+        if (driver is not null)
         {
-            Logger.LogInformation("Профиль для AuthUserId={AuthUserId} уже есть — пропускаю повтор", @event.AuthUserId);
+            // Событие могло быть доставлено повторно или профиль уже создан заглушкой
+            // из race.finished. Не трогаем рейтинг, но дозаполняем данные Steam.
+            driver.ApplySteamProfile(@event.SteamId, @event.NickName, @event.AvatarUrl);
+            await db.SaveChangesAsync(ct);
+            Logger.LogInformation(
+                "Профиль AuthUserId={AuthUserId} уже есть — обновлены данные Steam",
+                @event.AuthUserId
+            );
             return;
         }
 

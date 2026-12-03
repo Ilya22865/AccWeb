@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore Backend/AccWeb.sln
+
+      - name: Build
+        run: dotnet build Backend/AccWeb.sln --no-restore -c Release
+
+      - name: Test
+        run: dotnet test Backend/Tests/AccWeb.Tests/AccWeb.Tests.csproj --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/test-results.trx"
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    strategy:
+      matrix:
+        service: [AuthService, DriverService, RaceDirectorService]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ${{ matrix.service }} image
+        run: |
+          docker build \
+            -f Backend/${{ matrix.service }}/Dockerfile \
+            -t accweb/${{ matrix.service }}:${{ github.sha }} \
+            Backend

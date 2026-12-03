@@ -120,7 +120,55 @@ namespace DriverService.Migrations
 
                     b.HasIndex("DriverId");
 
+                    b.HasIndex("RaceId", "DriverId")
+                        .IsUnique();
+
                     b.ToTable("RatingHistories");
+                });
+
+            modelBuilder.Entity("DriverService.Modules.Notifications.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId", "ReadAt", "CreatedAt");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("DriverService.Modules.Teams.Domain.Team", b =>
@@ -260,6 +308,9 @@ namespace DriverService.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("InvitedByDriverId")
                         .HasColumnType("integer");
 
@@ -322,7 +373,10 @@ namespace DriverService.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DriverId");
+                    b.HasIndex("DriverId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TeamMembers_DriverId_Active")
+                        .HasFilter("\"LeftAt\" IS NULL");
 
                     b.HasIndex("TeamId", "DriverId")
                         .IsUnique()
@@ -335,6 +389,15 @@ namespace DriverService.Migrations
                 {
                     b.HasOne("DriverService.Modules.Drivers.Domain.Driver", null)
                         .WithMany("RatingHistory")
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DriverService.Modules.Notifications.Notification", b =>
+                {
+                    b.HasOne("DriverService.Modules.Drivers.Domain.Driver", null)
+                        .WithMany()
                         .HasForeignKey("DriverId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

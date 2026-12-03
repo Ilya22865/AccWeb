@@ -13,6 +13,12 @@ public interface IRaceService
 
     Task<RaceResponse?> GetByIdAsync(int raceId, CancellationToken ct = default);
 
+    /// <summary>Статусы нескольких гонок одним запросом (вместо N+1 из DriverService).</summary>
+    Task<IReadOnlyDictionary<int, string>> GetStatusesAsync(
+        IReadOnlyCollection<int> raceIds,
+        CancellationToken ct = default
+    );
+
     Task<RaceResponse> CreateAsync(
         int authUserId,
         CreateRaceRequest request,
@@ -33,4 +39,19 @@ public interface IRaceService
         bool isAdmin,
         CancellationToken ct = default
     );
+
+    Task<RaceResponse> CloseRegistrationAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default);
+    Task<RaceResponse> OpenRegistrationAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default);
+    Task<RaceResponse> StartAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default);
+    Task<RaceResponse> CancelAsync(int raceId, int authUserId, bool isAdmin, CancellationToken ct = default);
+
+    Task<RaceResponse> FinishAsync(
+        int raceId,
+        int authUserId,
+        bool isAdmin,
+        FinishRaceRequest request,
+        CancellationToken ct = default
+    );
+
+    Task<IReadOnlyList<RaceResultResponse>> GetResultsAsync(int raceId, CancellationToken ct = default);
 }

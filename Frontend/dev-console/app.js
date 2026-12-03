@@ -32,6 +32,81 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+/* ---------- страны и флаги ---------- */
+
+// ISO 3166-1 alpha-2: коды стран, которые поддерживает профиль пилота.
+const ISO_COUNTRY_CODES =
+    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(
+        " "
+    );
+
+const regionNames = (() => {
+    try {
+        return new Intl.DisplayNames(["ru"], { type: "region" });
+    } catch {
+        return null;
+    }
+})();
+
+function countryName(code) {
+    if (!code) return "";
+    const upper = code.toUpperCase();
+    try {
+        const localized = regionNames?.of(upper);
+        return localized && localized !== upper ? localized : upper;
+    } catch {
+        return upper;
+    }
+}
+
+// Страны в алфавитном порядке русских названий.
+const COUNTRY_CODES = [...ISO_COUNTRY_CODES].sort((a, b) =>
+    countryName(a).localeCompare(countryName(b), "ru")
+);
+
+/** Превращает «KZ» в 🇰🇿 (региональные индикаторы Unicode). */
+function flagEmoji(code) {
+    if (!/^[A-Za-z]{2}$/.test(code || "")) return "";
+    return code
+        .toUpperCase()
+        .replace(/[A-Z]/g, (ch) => String.fromCodePoint(0x1f1e6 + ch.charCodeAt(0) - 65));
+}
+
+/**
+ * Флаг как картинка с emoji-фолбэком: на Windows флаги-эмодзи не рисуются,
+ * поэтому основной вариант — flagcdn, а при ошибке загрузки показываем emoji/код.
+ */
+function flagElement(code) {
+    if (!/^[A-Za-z]{2}$/.test(code || "")) return null;
+    const span = document.createElement("span");
+    span.className = "flag";
+    span.title = `${countryName(code)} (${code.toUpperCase()})`;
+
+    const img = document.createElement("img");
+    img.src = `https://flagcdn.com/24x18/${code.toLowerCase()}.png`;
+    img.alt = code.toUpperCase();
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+        img.remove();
+        span.textContent = flagEmoji(code) || code.toUpperCase();
+    });
+    span.append(img);
+    return span;
+}
+
+function fillCountrySelect(select, selected = "") {
+    const value = (selected || "").trim().toUpperCase();
+    select.replaceChildren();
+    select.add(new Option("— не указана —", ""));
+
+    const codes = COUNTRY_CODES.slice();
+    if (value && !codes.includes(value)) codes.push(value);
+    for (const code of codes) {
+        select.add(new Option(`${flagEmoji(code)} ${countryName(code)} (${code})`, code));
+    }
+    select.value = value;
+}
+
 function readStoredJson(key) {
     try {
         return JSON.parse(localStorage.getItem(key) || "null");
@@ -160,10 +235,62 @@ function renderAuth() {
     $("fact-refresh").textContent = maskToken(state.refreshToken);
 }
 
+function fillLoginFields() {
+    $("login-token").value = state.token || "";
+    $("login-refresh").value = state.refreshToken || "";
+    $("login-user-id").value = state.login?.userId ?? "";
+    $("login-nickname").value = state.login?.nickName ?? "";
+    $("login-role").value = state.login?.role ?? "";
+    $("login-avatar").value = state.login?.avatarUrl ?? "";
+}
+
+/** Применяет токен и данные пользователя из отдельных полей формы. */
+function applyLoginFields() {
+    const token = $("login-token").value.trim();
+    if (!token) {
+        setAuthMessage("Укажи access-токен.", "err");
+        return;
+    }
+
+    // Если в поле токена вставили целый JSON-ответ — разбираем его как раньше.
+    if (token.startsWith("{")) {
+        applyLoginResponse(token);
+        return;
+    }
+
+    const userId = Number($("login-user-id").value);
+    const nickName = $("login-nickname").value.trim();
+    const role = $("login-role").value;
+    const avatarUrl = $("login-avatar").value.trim();
+
+    state.token = token;
+    state.refreshToken = $("login-refresh").value.trim();
+    state.login =
+        (Number.isInteger(userId) && userId > 0) || nickName || role || avatarUrl
+            ? {
+                  userId: Number.isInteger(userId) && userId > 0 ? userId : undefined,
+                  nickName: nickName || undefined,
+                  role: role || undefined,
+                  avatarUrl: avatarUrl || undefined,
+              }
+            : null;
+
+    persist();
+    renderAuth();
+
+    const expiry = tokenExpiry(token);
+    setAuthMessage(
+        expiry
+            ? `Токен применён. Истекает ${formatDate(expiry)}.`
+            : "Токен применён. Claim exp не найден.",
+        "ok"
+    );
+}
+
 function applyLoginResponse(raw) {
     const text = raw.trim();
     if (!text) {
-        setAuthMessage("Вставь JSON из вкладки со Steam-логином.", "err");
+        setAuthMessage("Вставь JSON-ответ логина или заполни поля токена.", "err");
         return;
     }
 
@@ -196,6 +323,7 @@ function applyLoginResponse(raw) {
         };
     }
 
+    fillLoginFields();
     persist();
     renderAuth();
 
@@ -222,7 +350,7 @@ function tokenExpiresSoon(token, skewMs = 30000) {
 async function refreshAccessToken({ silent = false } = {}) {
     if (!state.refreshToken) {
         if (!silent) {
-            setAuthMessage("Нет refresh-токена. Сначала вставь ответ логина.", "err");
+            setAuthMessage("Нет refresh-токена. Сначала войди через Steam.", "err");
         }
         return false;
     }
@@ -280,12 +408,60 @@ async function ensureFreshToken() {
     return refreshAccessToken({ silent: true });
 }
 
+/** Steam-callback редиректит сюда с #code=... (или #error=...): меняем код на токены. */
+async function handleLoginRedirect() {
+    const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const code = params.get("code");
+    const error = params.get("error");
+    if (!code && !error) return;
+
+    // Сразу убираем фрагмент из адресной строки и истории: код одноразовый.
+    history.replaceState(null, "", location.pathname + location.search);
+
+    if (error) {
+        setAuthMessage(`Вход через Steam не удался (${error}).`, "err");
+        return;
+    }
+
+    try {
+        const { response, json, text } = await request("auth", "POST", "/api/auth/steam/exchange", {
+            body: { code },
+            auth: false,
+        });
+        if (!response.ok || !json) {
+            setAuthMessage(`Обмен кода не удался: ${response.status} ${json?.message ?? text ?? ""}`.trim(), "err");
+            return;
+        }
+        applyLoginResponse(JSON.stringify(json));
+    } catch {
+        setAuthMessage("AuthService недоступен.", "err");
+    }
+}
+
+/** Выход: отзываем refresh-токен на сервере и чистим локальное состояние. */
+async function logout(all = false) {
+    try {
+        if (all) {
+            await request("auth", "POST", "/api/auth/logout-all", {});
+        } else if (state.refreshToken) {
+            await request("auth", "POST", "/api/auth/logout", {
+                body: { refreshToken: state.refreshToken },
+                auth: false,
+            });
+        }
+    } catch {
+        /* сервис недоступен — всё равно сбросим локально */
+    }
+    clearAuth();
+    setAuthMessage(all ? "Выход со всех устройств выполнен." : "Выход выполнен.", "muted");
+}
+
 function clearAuth() {
     state.token = "";
     state.refreshToken = "";
     state.login = null;
     persist();
-    $("login-json").value = "";
+    fillLoginFields();
     renderAuth();
     setAuthMessage("Авторизация сброшена.", "muted");
 }
@@ -448,14 +624,18 @@ function renderProfile(dto) {
     card.hidden = false;
 
     const title = dto.fullName || dto.nickName || `Driver #${dto.id}`;
-    $("profile-name").textContent = title;
+    const nameEl = $("profile-name");
+    nameEl.replaceChildren();
+    const flag = flagElement(dto.country);
+    if (flag) nameEl.append(flag);
+    nameEl.append(document.createTextNode(title));
 
     const meta = [
         `#${dto.id}`,
         dto.nickName,
         dto.rank,
         `rating ${dto.rating}`,
-        dto.country,
+        dto.country ? countryName(dto.country) : null,
         `${dto.racesCount} стартов`,
     ].filter(Boolean);
     $("profile-meta").textContent = meta.join(" · ");
@@ -473,7 +653,7 @@ function renderProfile(dto) {
     }
 
     if (dto.fullName) $("update-fullname").value = dto.fullName;
-    if (dto.country) $("update-country").value = dto.country;
+    fillCountrySelect($("update-country"), dto.country || "");
 }
 
 async function getMe() {
@@ -584,16 +764,6 @@ function clampInt(raw, fallback, min, max) {
     return Math.min(max, Math.max(min, n));
 }
 
-function jsonOf(id) {
-    const parsed = tryParseJson($(id).value.trim());
-    if (parsed === null || typeof parsed !== "object") {
-        $(id).focus();
-        flash("В поле должен быть валидный JSON-объект.", "err");
-        return null;
-    }
-    return parsed;
-}
-
 function itemsOf(json) {
     if (Array.isArray(json)) return json;
     return json?.items ?? json?.data ?? json?.results ?? [];
@@ -634,7 +804,9 @@ function renderItems(container, rows, emptyText = "Пусто.") {
         text.className = "item-text";
         const title = document.createElement("div");
         title.className = "item-title";
-        title.textContent = row.title;
+        const flag = flagElement(row.flag);
+        if (flag) title.append(flag);
+        title.append(document.createTextNode(row.title));
         const meta = document.createElement("div");
         meta.className = "item-meta";
         meta.textContent = row.meta || "";
@@ -707,20 +879,43 @@ async function getRatingHistory(pageOverride) {
 
 /* ---------- гонки (RaceDirectorService) ---------- */
 
+/** ISO-дата с сервера → значение для <input type="datetime-local"> (локальное время). */
+function toDateTimeLocal(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+        date.getHours()
+    )}:${pad(date.getMinutes())}`;
+}
+
 function fillRace(race) {
     $("race-id").value = race.id ?? "";
-    $("race-json").value = JSON.stringify(
-        {
-            name: race.name,
-            track: race.track,
-            startsAt: race.startsAt,
-            laps: race.laps,
-            description: race.description,
-            status: race.status,
-        },
-        null,
-        2
-    );
+    $("race-name").value = race.name ?? "";
+    $("race-track").value = race.track ?? "";
+    $("race-starts-at").value = toDateTimeLocal(race.startsAt);
+    $("race-laps").value = race.laps ?? 0;
+    $("race-description").value = race.description ?? "";
+}
+
+function clearRaceForm() {
+    $("race-id").value = "";
+    $("race-name").value = "";
+    $("race-track").value = "";
+    $("race-starts-at").value = "";
+    $("race-laps").value = 0;
+    $("race-description").value = "";
+}
+
+function raceFormValues() {
+    return {
+        name: $("race-name").value.trim(),
+        track: $("race-track").value.trim(),
+        startsAt: $("race-starts-at").value,
+        laps: clampInt($("race-laps").value, 0, 0, 1000),
+        description: $("race-description").value.trim(),
+    };
 }
 
 function raceRow(race) {
@@ -728,6 +923,7 @@ function raceRow(race) {
         ...describe(race),
         actions: [
             { label: "Выбрать", run: () => selectRace(race.id) },
+            { label: "Заявить команду", run: () => declareTeamForRace(race.id) },
             {
                 label: "Изменить",
                 run: () => {
@@ -740,14 +936,24 @@ function raceRow(race) {
     };
 }
 
-/** Выбирает гонку для блока заявок и подставляет raceId в тело POST. */
+/** Выбирает гонку и сразу подтягивает команду/пилотов для заявки. */
+async function declareTeamForRace(raceId) {
+    selectRace(raceId);
+
+    if (!Number($("team-id").value)) {
+        await registerLoadMyTeam();
+    } else {
+        await loadRegisterDrivers();
+    }
+
+    $("register-mode").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/** Выбирает гонку для блоков заявок и регистрации. */
 function selectRace(id) {
     $("race-id").value = id;
     $("entries-race").value = id;
-
-    const current = tryParseJson($("entry-json").value) || {};
-    current.raceId = id;
-    $("entry-json").value = JSON.stringify(current, null, 2);
+    $("register-race").value = id;
 
     $("entries-race").scrollIntoView({ behavior: "smooth", block: "center" });
     flash(`Гонка #${id} выбрана. Теперь создай заявку команды.`, "ok");
@@ -777,8 +983,24 @@ async function getRace() {
 }
 
 async function createRace() {
-    const body = jsonOf("create-race-json");
-    if (!body) return;
+    const form = raceFormValues();
+    if (!form.name) {
+        $("race-name").focus();
+        return flash("Укажи название гонки.", "err");
+    }
+    if (!form.startsAt) {
+        $("race-starts-at").focus();
+        return flash("Укажи дату и время старта.", "err");
+    }
+
+    const body = {
+        name: form.name,
+        track: form.track || null,
+        startsAt: new Date(form.startsAt).toISOString(),
+        laps: form.laps,
+        description: form.description || null,
+    };
+
     const r = await act("POST", "/api/races", body, "Гонка создана.", "race");
     if (r.ok && r.json?.id) {
         fillRace(r.json);
@@ -789,8 +1011,18 @@ async function createRace() {
 
 async function updateRace() {
     const id = intOf("race-id");
-    const body = jsonOf("race-json");
-    if (id === null || !body) return;
+    if (id === null) return;
+    const form = raceFormValues();
+
+    // PUT частичный: пустые name/startsAt не отправляем, иначе сервер их «сбросит».
+    const body = {
+        track: form.track,
+        laps: form.laps,
+        description: form.description,
+    };
+    if (form.name) body.name = form.name;
+    if (form.startsAt) body.startsAt = new Date(form.startsAt).toISOString();
+
     const r = await act("PUT", `/api/races/${id}`, body, "Гонка обновлена.", "race");
     if (r.ok) {
         fillRace(r.json);
@@ -798,17 +1030,139 @@ async function updateRace() {
     }
 }
 
+/** Переходы жизненного цикла гонки: POST /api/races/{id}/{action}. */
+async function raceAction(action, message, body) {
+    const id = intOf("race-id");
+    if (id === null) return { ok: false };
+    const r = await act("POST", `/api/races/${id}/${action}`, body, message, "race");
+    if (r.ok) {
+        fillRace(r.json);
+        loadRaces();
+    }
+    return r;
+}
+
+/* ---------- результаты гонки ---------- */
+
+function addResultRow(values = {}) {
+    const container = $("race-result-rows");
+    const row = document.createElement("div");
+    row.className = "result-row";
+
+    const fields = [
+        ["position", "место", values.position ?? container.children.length + 1],
+        ["authUserId", "authUserId", values.authUserId ?? ""],
+        ["teamId", "teamId", values.teamId ?? ""],
+        ["bestLapMs", "круг, мс", values.bestLapMs ?? ""],
+    ];
+
+    for (const [key, label, value] of fields) {
+        const wrap = document.createElement("label");
+        wrap.className = "field field-inline";
+
+        const caption = document.createElement("span");
+        caption.textContent = label;
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1";
+        input.dataset.key = key;
+        input.value = value;
+        if (key === "bestLapMs") input.placeholder = "необяз.";
+
+        wrap.append(caption, input);
+        row.append(wrap);
+    }
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn-sm btn-danger";
+    remove.textContent = "Убрать";
+    remove.addEventListener("click", () => {
+        row.remove();
+        container.hidden = container.children.length === 0;
+    });
+    row.append(remove);
+
+    container.hidden = false;
+    container.append(row);
+}
+
+function collectRaceResults() {
+    const rows = [...$("race-result-rows").children];
+    if (!rows.length) {
+        flash("Добавь хотя бы один результат.", "err");
+        return null;
+    }
+
+    const results = [];
+    for (const row of rows) {
+        const read = (key) => row.querySelector(`[data-key="${key}"]`).value.trim();
+        const position = Number(read("position"));
+        const authUserId = Number(read("authUserId"));
+        const teamId = Number(read("teamId"));
+        const bestLapRaw = read("bestLapMs");
+
+        if (
+            !Number.isInteger(position) ||
+            position <= 0 ||
+            !Number.isInteger(authUserId) ||
+            authUserId <= 0 ||
+            !Number.isInteger(teamId) ||
+            teamId <= 0
+        ) {
+            flash("Заполни место, authUserId и teamId целыми числами > 0.", "err");
+            return null;
+        }
+
+        const item = { authUserId, teamId, position };
+        if (bestLapRaw) {
+            const bestLapMs = Number(bestLapRaw);
+            if (!Number.isInteger(bestLapMs) || bestLapMs <= 0) {
+                flash("Лучший круг должен быть целым числом миллисекунд > 0.", "err");
+                return null;
+            }
+            item.bestLapMs = bestLapMs;
+        }
+        results.push(item);
+    }
+
+    return { results };
+}
+
+async function finishRace() {
+    const body = collectRaceResults();
+    if (!body) return;
+    const r = await raceAction("finish", "Гонка завершена, результаты сохранены.", body);
+    if (r.ok) {
+        $("race-result-rows").replaceChildren();
+        loadRaceResults();
+    }
+}
+
+async function loadRaceResults() {
+    const id = intOf("race-id");
+    if (id === null) return;
+    const r = await call("GET", `/api/races/${id}/results`, undefined, "race");
+    if (!r.ok) return flash(failMessage(r), "err");
+    const rows = itemsOf(r.json).map((x) => ({
+        title: `${x.position} место · authUserId ${x.authUserId}`,
+        meta: `teamId ${x.teamId}${x.bestLapMs ? ` · лучший круг ${x.bestLapMs} мс` : ""}`,
+    }));
+    renderItems($("race-results-view"), rows, "Результатов пока нет.");
+}
+
 async function deleteRace(idOverride) {
     const raceId = typeof idOverride === "number" ? idOverride : intOf("race-id");
     if (raceId === null) return;
-    if (!confirmAction(`Удалить гонку #${raceId}? Заявки команд останутся в DriverService.`))
+    if (!confirmAction(`Удалить гонку #${raceId}? Для начатых и завершённых гонок удаление запрещено.`))
         return;
     const r = await act("DELETE", `/api/races/${raceId}`, undefined, "Гонка удалена.", "race");
     if (r.ok) {
         if (Number($("race-id").value) === raceId) {
-            $("race-id").value = "";
-            $("race-json").value = "";
+            clearRaceForm();
             $("entries-race").value = "";
+            $("register-race").value = "";
         }
         loadRaces();
     }
@@ -848,10 +1202,22 @@ async function getMyTeam() {
 }
 
 async function createTeam() {
-    const body = jsonOf("create-team-json");
-    if (!body) return;
-    const r = await act("POST", "/api/teams", body, "Команда создана.");
+    const name = $("create-team-name").value.trim();
+    const tag = $("create-team-tag").value.trim().toUpperCase();
+
+    if (!name) {
+        $("create-team-name").focus();
+        return flash("Укажи название команды.", "err");
+    }
+    if (!/^[A-Za-z]{3}$/.test(tag)) {
+        $("create-team-tag").focus();
+        return flash("Тег — ровно 3 латинские буквы.", "err");
+    }
+
+    const r = await act("POST", "/api/teams", { name, tag }, "Команда создана.");
     if (r.ok && r.json?.id) {
+        $("create-team-name").value = "";
+        $("create-team-tag").value = "";
         selectTeam(r.json.id);
         loadTeams();
     }
@@ -888,13 +1254,21 @@ async function answerInvitation(id, status) {
 
 /* ---------- выбранная команда ---------- */
 
+function fillTeamForm(team) {
+    $("update-team-name").value = team.name ?? "";
+    $("update-team-tag").value = team.tag ?? "";
+    $("update-team-avatar").value = team.avatarUrl ?? "";
+}
+
 async function getTeam() {
     const id = intOf("team-id");
     if (id === null) return;
     const r = await call("GET", `/api/teams/${id}`);
     if (!r.ok) return flash(failMessage(r), "err");
     renderItems($("team-view"), [describe(r.json)]);
+    fillTeamForm(r.json);
     loadMembers(1);
+    loadRegisterDrivers(false);
 }
 
 async function loadMembers(pageOverride) {
@@ -910,6 +1284,7 @@ async function loadMembers(pageOverride) {
         const driverId = m.driverId ?? m.id;
         return {
             ...describe(m),
+            flag: m.country,
             actions: [
                 { label: "Владелец", run: () => transferOwner(driverId) },
                 { label: "Исключить", danger: true, run: () => removeMember(driverId) },
@@ -948,8 +1323,27 @@ function transferOwnerFromInput() {
 
 async function updateTeam() {
     const teamId = intOf("team-id");
-    const body = jsonOf("update-team-json");
-    if (teamId === null || !body) return;
+    if (teamId === null) return;
+
+    const name = $("update-team-name").value.trim();
+    const tag = $("update-team-tag").value.trim().toUpperCase();
+    const avatarUrl = $("update-team-avatar").value.trim();
+
+    const body = {};
+    if (name) body.name = name;
+    if (tag) {
+        if (!/^[A-Za-z]{3}$/.test(tag)) {
+            $("update-team-tag").focus();
+            return flash("Тег — ровно 3 латинские буквы.", "err");
+        }
+        body.tag = tag;
+    }
+    if (avatarUrl) body.avatarUrl = avatarUrl;
+
+    if (Object.keys(body).length === 0) {
+        return flash("Заполни хотя бы одно поле для изменения.", "err");
+    }
+
     const r = await act("PATCH", `/api/teams/${teamId}`, body, "Команда обновлена.");
     if (r.ok) getTeam();
 }
@@ -968,30 +1362,148 @@ async function deleteTeam() {
         $("team-view").hidden = true;
         $("members-items").replaceChildren();
         $("entries-items").replaceChildren();
+        $("register-drivers").replaceChildren(
+            emptyParagraph("Загрузи команду, чтобы увидеть пилотов.")
+        );
+        setRegisterStatus("Команда удалена. Выбери другую команду.");
+        resetRegisterForm();
         loadTeams();
     }
 }
 
-/* ---------- заявки (entries) ---------- */
+/* ---------- заявки (entries) и регистрация машины ---------- */
 
 function entryUrl(teamId, entryId) {
     return `/api/teams/${teamId}/entries${entryId ? `/${entryId}` : ""}`;
 }
 
-function fillEntry(entry) {
-    $("entry-id").value = entry.id ?? "";
-    // GET отдаёт drivers: [{ driverId, ... }], а PUT ждёт driverIds: [..].
-    $("entry-json").value = JSON.stringify(
-        {
-            raceId: entry.raceId,
-            slot: entry.slot,
-            name: entry.name,
-            carNumber: entry.carNumber,
-            driverIds: (entry.drivers ?? []).map((d) => d.driverId),
-        },
-        null,
-        2
+function emptyParagraph(text) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = text;
+    return p;
+}
+
+function selectedDriverIds() {
+    return [...$("register-drivers").querySelectorAll('input[type="checkbox"]:checked')].map((el) =>
+        Number(el.value)
     );
+}
+
+function setRegisterError(text) {
+    const el = $("register-error");
+    el.textContent = text || "";
+    el.hidden = !text;
+}
+
+function setRegisterStatus(text) {
+    $("register-status").textContent = text;
+}
+
+function updateRegisterMode() {
+    const entryId = Number($("entry-id").value);
+    const editing = Number.isInteger(entryId) && entryId > 0;
+    $("register-update").disabled = !editing;
+    $("register-entry").disabled = editing;
+    $("register-mode").textContent = editing
+        ? `Режим: редактирование заявки #${entryId}.`
+        : "Режим: новая заявка.";
+}
+
+/** Загружает активных участников выбранной команды в чек-лист пилотов. */
+async function loadRegisterDrivers(preserveSelection = true) {
+    const teamId = Number($("team-id").value);
+    const container = $("register-drivers");
+
+    if (!Number.isInteger(teamId) || teamId <= 0) {
+        container.replaceChildren(
+            emptyParagraph("Сначала выбери команду в блоке «Выбранная команда».")
+        );
+        setRegisterStatus(
+            "Выбери гонку в блоке «Гонки» и команду в блоке «Выбранная команда»."
+        );
+        return;
+    }
+
+    const previous = preserveSelection ? new Set(selectedDriverIds()) : new Set();
+    container.replaceChildren(emptyParagraph("Загружаю пилотов…"));
+
+    const r = await call("GET", `/api/teams/${teamId}/members?page=1&pageSize=100`);
+    if (!r.ok) {
+        container.replaceChildren(emptyParagraph("Не удалось загрузить пилотов."));
+        setRegisterStatus(failMessage(r));
+        return;
+    }
+
+    const members = itemsOf(r.json);
+    container.replaceChildren();
+
+    if (!members.length) {
+        container.append(emptyParagraph("В команде нет активных пилотов."));
+    }
+
+    for (const member of members) {
+        const driverId = Number(member.driverId ?? member.id);
+        const label = document.createElement("label");
+        label.className = "check-item";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = String(driverId);
+        checkbox.checked = previous.has(driverId);
+
+        const name = document.createElement("span");
+        name.className = "check-name";
+        const flag = flagElement(member.country);
+        if (flag) name.append(flag);
+        name.append(document.createTextNode(member.nickName || member.fullName || `#${driverId}`));
+
+        const meta = document.createElement("span");
+        meta.className = "check-meta";
+        meta.textContent = `#${driverId} · ${member.rating ?? "?"} рейтинг`;
+
+        label.append(checkbox, name, meta);
+        container.append(label);
+    }
+
+    setRegisterStatus(
+        `Команда #${teamId} · активных пилотов: ${members.length}. Отметь экипаж машины.`
+    );
+}
+
+async function registerLoadMyTeam() {
+    const r = await call("GET", "/api/teams/my");
+    if (!r.ok) {
+        setRegisterError(
+            r.status === 404 ? "Ты не состоишь ни в одной команде." : failMessage(r)
+        );
+        return;
+    }
+    setRegisterError("");
+    selectTeam(r.json.id);
+}
+
+async function registerReloadDrivers() {
+    setRegisterError("");
+    await loadRegisterDrivers();
+}
+
+function resetRegisterForm() {
+    $("entry-id").value = "";
+    $("register-name").value = "";
+    $("register-number").value = "";
+    $("register-slot").value = "";
+    for (const checkbox of $("register-drivers").querySelectorAll('input[type="checkbox"]')) {
+        checkbox.checked = false;
+    }
+    setRegisterError("");
+    updateRegisterMode();
+}
+
+function entryDriversMeta(entry) {
+    return (entry.drivers ?? [])
+        .map((d) => `${d.country ? `${flagEmoji(d.country)} ` : ""}${d.nickName || d.fullName || `#${d.driverId}`}`)
+        .join(", ");
 }
 
 async function loadEntries() {
@@ -1001,40 +1513,102 @@ async function loadEntries() {
     const query = raceId ? `?raceId=${raceId}` : "";
     const r = await call("GET", `${entryUrl(teamId)}${query}`);
     if (!r.ok) return flash(failMessage(r), "err");
-    const rows = itemsOf(r.json).map((entry) => ({
-        ...describe(entry),
-        actions: [
-            { label: "Открыть", run: () => fillEntry(entry) },
-            { label: "Удалить", danger: true, run: () => deleteEntry(entry.id) },
-        ],
-    }));
+    const rows = itemsOf(r.json).map((entry) => {
+        const d = describe(entry);
+        const crew = entryDriversMeta(entry);
+        return {
+            ...d,
+            meta: [d.meta, crew].filter(Boolean).join(" · "),
+            actions: [
+                { label: "Открыть", run: () => editEntry(entry) },
+                { label: "Удалить", danger: true, run: () => deleteEntry(entry.id) },
+            ],
+        };
+    });
     renderItems($("entries-items"), rows, "Заявок нет.");
 }
 
-async function getEntry() {
+async function editEntry(entry) {
+    const teamId = Number($("team-id").value);
+    if (teamId > 0 && !$("register-drivers").querySelector('input[type="checkbox"]')) {
+        await loadRegisterDrivers();
+    }
+
+    $("entry-id").value = entry.id ?? "";
+    $("register-race").value = entry.raceId ?? "";
+    $("register-slot").value = entry.slot ? String(entry.slot) : "";
+    $("register-name").value = entry.name ?? "";
+    $("register-number").value = entry.carNumber ?? "";
+
+    const ids = new Set((entry.drivers ?? []).map((d) => Number(d.driverId)));
+    for (const checkbox of $("register-drivers").querySelectorAll('input[type="checkbox"]')) {
+        checkbox.checked = ids.has(Number(checkbox.value));
+    }
+
+    setRegisterError("");
+    updateRegisterMode();
+    $("register-mode").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function registerEntry() {
+    const teamId = intOf("team-id");
+    const raceId = intOf("register-race");
+    if (teamId === null || raceId === null) return;
+
+    // Чек-лист мог не загрузиться (команду выбрали вручную) — пробуем ещё раз.
+    if (!$("register-drivers").querySelector('input[type="checkbox"]')) {
+        await loadRegisterDrivers();
+    }
+
+    const driverIds = selectedDriverIds();
+    if (driverIds.length < 1 || driverIds.length > 5) {
+        setRegisterError("Выбери от 1 до 5 пилотов.");
+        return;
+    }
+
+    const body = { raceId, driverIds };
+    const slot = $("register-slot").value;
+    if (slot) body.slot = Number(slot);
+    const name = $("register-name").value.trim();
+    if (name) body.name = name;
+    const carNumber = $("register-number").value.trim();
+    if (carNumber) body.carNumber = carNumber;
+
+    setRegisterError("");
+    const r = await act("POST", entryUrl(teamId), body, "Заявка создана.");
+    if (r.ok) {
+        resetRegisterForm();
+        loadEntries();
+    } else {
+        setRegisterError(failMessage(r));
+    }
+}
+
+async function registerUpdateEntry() {
     const teamId = intOf("team-id");
     const entryId = intOf("entry-id");
     if (teamId === null || entryId === null) return;
-    const r = await call("GET", entryUrl(teamId, entryId));
-    if (!r.ok) return flash(failMessage(r), "err");
-    fillEntry(r.json);
-}
 
-async function createEntry() {
-    const teamId = intOf("team-id");
-    const body = jsonOf("entry-json");
-    if (teamId === null || !body) return;
-    const r = await act("POST", entryUrl(teamId), body, "Заявка создана.");
-    if (r.ok) loadEntries();
-}
+    const driverIds = selectedDriverIds();
+    if (driverIds.length < 1 || driverIds.length > 5) {
+        setRegisterError("Выбери от 1 до 5 пилотов.");
+        return;
+    }
 
-async function updateEntry() {
-    const teamId = intOf("team-id");
-    const entryId = intOf("entry-id");
-    const body = jsonOf("entry-json");
-    if (teamId === null || entryId === null || !body) return;
+    const body = { driverIds };
+    const name = $("register-name").value.trim();
+    if (name) body.name = name;
+    const carNumber = $("register-number").value.trim();
+    if (carNumber) body.carNumber = carNumber;
+
+    setRegisterError("");
     const r = await act("PUT", entryUrl(teamId, entryId), body, "Заявка обновлена.");
-    if (r.ok) loadEntries();
+    if (r.ok) {
+        resetRegisterForm();
+        loadEntries();
+    } else {
+        setRegisterError(failMessage(r));
+    }
 }
 
 async function deleteEntry(idOverride) {
@@ -1042,7 +1616,10 @@ async function deleteEntry(idOverride) {
     const entryId = typeof idOverride === "number" ? idOverride : intOf("entry-id");
     if (teamId === null || entryId === null || !confirmAction(`Удалить заявку #${entryId}?`)) return;
     const r = await act("DELETE", entryUrl(teamId, entryId), undefined, "Заявка удалена.");
-    if (r.ok) loadEntries();
+    if (r.ok) {
+        if (Number($("entry-id").value) === entryId) resetRegisterForm();
+        loadEntries();
+    }
 }
 
 function bindTeamsEvents() {
@@ -1055,6 +1632,21 @@ function bindTeamsEvents() {
     $("race-get").addEventListener("click", getRace);
     $("race-update").addEventListener("click", updateRace);
     $("race-delete").addEventListener("click", () => deleteRace());
+    $("race-form-clear").addEventListener("click", clearRaceForm);
+    $("race-result-add").addEventListener("click", () => addResultRow());
+    $("race-reg-close").addEventListener("click", () =>
+        raceAction("registration/close", "Регистрация закрыта.")
+    );
+    $("race-reg-open").addEventListener("click", () =>
+        raceAction("registration/open", "Регистрация открыта.")
+    );
+    $("race-start").addEventListener("click", () => raceAction("start", "Гонка началась."));
+    $("race-cancel").addEventListener("click", () => {
+        if (confirmAction("Отменить гонку? Заявки команд будут сняты."))
+            raceAction("cancel", "Гонка отменена.");
+    });
+    $("race-finish").addEventListener("click", finishRace);
+    $("race-results").addEventListener("click", loadRaceResults);
 
     $("teams-load").addEventListener("click", () => loadTeams());
     $("teams-my").addEventListener("click", getMyTeam);
@@ -1073,10 +1665,11 @@ function bindTeamsEvents() {
     $("team-update").addEventListener("click", updateTeam);
 
     $("entries-load").addEventListener("click", loadEntries);
-    $("entry-get").addEventListener("click", getEntry);
-    $("entry-create").addEventListener("click", createEntry);
-    $("entry-update").addEventListener("click", updateEntry);
-    $("entry-delete").addEventListener("click", () => deleteEntry());
+    $("register-load-team").addEventListener("click", registerLoadMyTeam);
+    $("register-reload-drivers").addEventListener("click", registerReloadDrivers);
+    $("register-entry").addEventListener("click", registerEntry);
+    $("register-update").addEventListener("click", registerUpdateEntry);
+    $("register-reset").addEventListener("click", resetRegisterForm);
 }
 
 /* ---------- инициализация ---------- */
@@ -1100,25 +1693,29 @@ function bindEvents() {
     });
 
     $("steam-login").addEventListener("click", () => {
-        window.open(
-            `${trimBase(state.authBase)}/api/auth/steam/login`,
-            "_blank",
-            "noopener"
-        );
+        // В этой же вкладке: после входа Steam вернёт сюда через AuthService (#code=...).
+        location.href = `${trimBase(state.authBase)}/api/auth/steam/login`;
     });
 
-    $("apply-login").addEventListener("click", () => {
-        applyLoginResponse($("login-json").value);
-    });
+    $("apply-login").addEventListener("click", applyLoginFields);
 
-    $("login-json").addEventListener("keydown", (event) => {
+    $("login-token").addEventListener("keydown", (event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-            applyLoginResponse($("login-json").value);
+            applyLoginFields();
         }
     });
 
     $("refresh-token").addEventListener("click", () => refreshAccessToken());
     $("clear-auth").addEventListener("click", clearAuth);
+    $("logout").addEventListener("click", () => logout(false));
+    $("notif-list").addEventListener("click", () => call("GET", "/api/notifications?pageSize=50"));
+    $("notif-unread").addEventListener("click", () =>
+        call("GET", "/api/notifications/unread-count")
+    );
+    $("notif-read-all").addEventListener("click", () =>
+        act("POST", "/api/notifications/read-all", undefined, "Все уведомления прочитаны.")
+    );
+    $("logout-all").addEventListener("click", () => logout(true));
 
     $("get-me").addEventListener("click", getMe);
     $("get-by-id").addEventListener("click", getDriverById);
@@ -1139,8 +1736,13 @@ function init() {
     $("auth-base").value = state.authBase;
     $("driver-base").value = state.driverBase;
     $("race-base").value = state.raceBase;
+    fillLoginFields();
+    fillCountrySelect($("update-country"));
+    updateRegisterMode();
+    addResultRow();
     bindEvents();
     renderAuth();
+    handleLoginRedirect();
     setInterval(renderAuth, 30000);
     // Токен живёт 2 минуты: заранее обновляем его, пока страница открыта.
     setInterval(ensureFreshToken, 30000);

@@ -50,26 +50,49 @@
                     </div>
 
                     <ol class="steps">
-                        <li>Нажми «Открыть Steam» и войди.</li>
-                        <li>В новой вкладке откроется JSON-ответ.</li>
-                        <li>Скопируй его целиком и вставь ниже.</li>
+                        <li>Нажми «Войти через Steam».</li>
+                        <li>После входа Steam вернёт тебя на эту страницу, токены применятся сами.</li>
+                        <li>Поля ниже — запасной вариант для ручной отладки (токен можно вставить и целым JSON).</li>
                     </ol>
 
                     <div class="row">
-                        <button class="btn btn-primary" id="steam-login">Открыть Steam</button>
+                        <button class="btn btn-primary" id="steam-login">Войти через Steam</button>
                         <button class="btn" id="refresh-token">Обновить токен</button>
+                        <button class="btn" id="logout">Выйти</button>
+                        <button class="btn btn-danger" id="logout-all">Выйти везде</button>
                     </div>
 
-                    <label class="field">
-                        <span>Ответ логина (JSON)</span>
-                        <textarea
-                            id="login-json"
-                            rows="5"
-                            spellcheck="false"
-                            placeholder='{"token":"eyJ...","refreshToken":"...","userId":1,...}'
-                        ></textarea>
-                    </label>
-                    <button class="btn" id="apply-login">Применить ответ</button>
+                    <div class="grid-2">
+                        <label class="field">
+                            <span>Access-токен</span>
+                            <input id="login-token" spellcheck="false" autocomplete="off" placeholder="eyJ..." />
+                        </label>
+                        <label class="field">
+                            <span>Refresh-токен</span>
+                            <input id="login-refresh" spellcheck="false" autocomplete="off" placeholder="refresh token" />
+                        </label>
+                        <label class="field field-inline">
+                            <span>userId</span>
+                            <input id="login-user-id" type="number" min="1" placeholder="1" />
+                        </label>
+                        <label class="field field-inline">
+                            <span>Роль</span>
+                            <select id="login-role">
+                                <option value="">—</option>
+                                <option value="User">User</option>
+                                <option value="Admin">Admin</option>
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span>Ник</span>
+                            <input id="login-nickname" placeholder="nickname" />
+                        </label>
+                        <label class="field">
+                            <span>Аватар (URL)</span>
+                            <input id="login-avatar" type="url" placeholder="https://..." />
+                        </label>
+                    </div>
+                    <button class="btn" id="apply-login">Применить токен</button>
                     <p class="hint auth-message" id="auth-message" role="status"></p>
 
                     <dl class="facts" id="auth-facts">
@@ -122,13 +145,24 @@
                                 <span>FullName (Имя Фамилия)</span>
                                 <input id="update-fullname" placeholder="Ilya Khribanov" />
                             </label>
-                            <label class="field field-narrow">
-                                <span>Country</span>
-                                <input id="update-country" maxlength="2" placeholder="KZ" />
+                            <label class="field">
+                                <span>Страна</span>
+                                <select id="update-country"></select>
                             </label>
                         </div>
                         <button class="btn" type="submit">PUT /api/drivers/updateMe</button>
                     </form>
+                </section>
+
+                <section class="card">
+                    <div class="card-head">
+                        <h2>Уведомления <span class="tag">DriverService</span></h2>
+                    </div>
+                    <div class="row">
+                        <button class="btn btn-primary" id="notif-list">GET /api/notifications</button>
+                        <button class="btn" id="notif-unread">unread-count</button>
+                        <button class="btn" id="notif-read-all">read-all</button>
+                    </div>
                 </section>
 
                 <section class="card">
@@ -148,23 +182,62 @@
                     </div>
 
                     <div class="divider"></div>
+                    <h3 class="subhead">Параметры гонки</h3>
+                    <div class="row">
+                        <label class="field">
+                            <span>Название</span>
+                            <input id="race-name" maxlength="80" placeholder="Spa 6h" />
+                        </label>
+                        <label class="field">
+                            <span>Трасса</span>
+                            <input id="race-track" maxlength="80" placeholder="Spa" />
+                        </label>
+                    </div>
+                    <div class="row">
+                        <label class="field field-inline">
+                            <span>старт</span>
+                            <input id="race-starts-at" type="datetime-local" />
+                        </label>
+                        <label class="field field-inline">
+                            <span>круги</span>
+                            <input id="race-laps" type="number" min="0" max="1000" value="0" />
+                        </label>
+                    </div>
                     <label class="field">
-                        <span>Новая гонка (тело POST, JSON)</span>
-                        <textarea id="create-race-json" rows="4" spellcheck="false" placeholder='{"name":"Spa 6h","track":"Spa","startsAt":"2026-11-20T18:00:00Z","laps":0}'></textarea>
+                        <span>Описание</span>
+                        <input id="race-description" maxlength="500" placeholder="Необязательно" />
                     </label>
-                    <button class="btn" id="race-create">POST /api/races</button>
+                    <div class="row">
+                        <button class="btn" id="race-create">POST /api/races</button>
+                        <button class="btn" id="race-update">PUT /api/races/{id}</button>
+                        <button class="btn btn-ghost" id="race-form-clear">Очистить форму</button>
+                    </div>
 
                     <div class="divider"></div>
                     <div class="row">
                         <label class="field field-inline"><span>raceId</span><input id="race-id" type="number" min="1" /></label>
                         <button class="btn" id="race-get">GET</button>
-                        <button class="btn" id="race-update">PUT</button>
                         <button class="btn btn-danger" id="race-delete">DELETE</button>
                     </div>
-                    <label class="field">
-                        <span>Изменение гонки (тело PUT, JSON)</span>
-                        <textarea id="race-json" rows="4" spellcheck="false" placeholder='{"track":"Spa","status":"Scheduled"}'></textarea>
-                    </label>
+                    <div class="row">
+                        <button class="btn btn-sm" id="race-reg-close">Закрыть регистрацию</button>
+                        <button class="btn btn-sm" id="race-reg-open">Открыть регистрацию</button>
+                        <button class="btn btn-sm" id="race-start">Старт</button>
+                        <button class="btn btn-sm btn-danger" id="race-cancel">Отмена</button>
+                        <button class="btn btn-sm" id="race-results">Показать результаты</button>
+                    </div>
+
+                    <div class="divider"></div>
+                    <h3 class="subhead">Финиш гонки</h3>
+                    <p class="hint">
+                        Места должны идти подряд с 1; пилот указывается один раз.
+                    </p>
+                    <div class="items" id="race-result-rows"></div>
+                    <div class="row">
+                        <button class="btn btn-sm" id="race-result-add">Добавить результат</button>
+                        <button class="btn" id="race-finish">POST /finish</button>
+                    </div>
+                    <div class="items" id="race-results-view" hidden></div>
                 </section>
 
                 <section class="card">
@@ -184,10 +257,17 @@
                         <button class="btn btn-sm" id="teams-next" disabled>Вперёд</button>
                     </div>
                     <div class="divider"></div>
-                    <label class="field">
-                        <span>Новая команда (тело POST, JSON)</span>
-                        <textarea id="create-team-json" rows="3" spellcheck="false" placeholder='{"name":"My Team"}'></textarea>
-                    </label>
+                    <h3 class="subhead">Новая команда</h3>
+                    <div class="row">
+                        <label class="field">
+                            <span>Название</span>
+                            <input id="create-team-name" maxlength="40" placeholder="My Team" />
+                        </label>
+                        <label class="field field-narrow">
+                            <span>Тег</span>
+                            <input id="create-team-tag" maxlength="3" placeholder="ABC" />
+                        </label>
+                    </div>
                     <button class="btn" id="team-create">POST /api/teams</button>
                 </section>
 
@@ -235,9 +315,20 @@
                     </div>
 
                     <div class="divider"></div>
+                    <h3 class="subhead">Изменение команды</h3>
+                    <div class="row">
+                        <label class="field">
+                            <span>Название</span>
+                            <input id="update-team-name" maxlength="40" placeholder="New name" />
+                        </label>
+                        <label class="field field-narrow">
+                            <span>Тег</span>
+                            <input id="update-team-tag" maxlength="3" placeholder="ABC" />
+                        </label>
+                    </div>
                     <label class="field">
-                        <span>Изменение команды (тело PATCH, JSON)</span>
-                        <textarea id="update-team-json" rows="3" spellcheck="false" placeholder='{"name":"New name"}'></textarea>
+                        <span>Аватар (URL)</span>
+                        <input id="update-team-avatar" type="url" maxlength="2048" placeholder="https://..." />
                     </label>
                     <button class="btn" id="team-update">PATCH /api/teams/{id}</button>
                 </section>
@@ -279,28 +370,15 @@
                         <p class="empty">Загрузи команду, чтобы увидеть пилотов.</p>
                     </div>
                     <p class="hint" id="register-error" hidden></p>
-                    <button class="btn btn-primary" id="register-entry">
-                        Зарегистрироваться на гонку
-                    </button>
-
-                    <details class="soon" id="entry-manual">
-                        <summary>Ручной режим (JSON)</summary>
-                        <div class="row">
-                            <label class="field field-inline"><span>entryId</span><input id="entry-id" type="number" min="1" /></label>
-                            <button class="btn" id="entry-get">GET</button>
-                            <button class="btn" id="entry-update">PUT</button>
-                            <button class="btn btn-danger" id="entry-delete">DELETE</button>
-                        </div>
-                        <div class="row">
-                            <button class="btn btn-sm" id="entry-json-build">Собрать из формы</button>
-                        </div>
-                        <label class="field">
-                            <span>Тело заявки (JSON) для POST / PUT</span>
-                            <textarea id="entry-json" rows="5" spellcheck="false" placeholder='{"raceId":1,"slot":1,"driverIds":[3,4]}'></textarea>
-                        </label>
-                        <p class="hint" id="entry-json-status"></p>
-                        <button class="btn" id="entry-create">POST …/entries</button>
-                    </details>
+                    <div class="row">
+                        <button class="btn btn-primary" id="register-entry">
+                            Зарегистрироваться на гонку
+                        </button>
+                        <button class="btn" id="register-update" disabled>Сохранить заявку</button>
+                        <button class="btn btn-ghost" id="register-reset">Новая заявка</button>
+                    </div>
+                    <p class="hint" id="register-mode">Режим: новая заявка.</p>
+                    <input id="entry-id" type="hidden" />
                 </section>
             </div>
 

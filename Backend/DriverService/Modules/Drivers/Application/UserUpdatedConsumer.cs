@@ -38,8 +38,7 @@ public class UserUpdatedConsumer : KafkaConsumerBase<UserUpdatedEvent>
         }
         else
         {
-            driver.NickName = @event.NickName;
-            driver.AvatarUrl = @event.AvatarUrl;
+            driver.ApplySteamProfile(@event.SteamId, @event.NickName, @event.AvatarUrl);
         }
 
         await db.SaveChangesAsync(ct);

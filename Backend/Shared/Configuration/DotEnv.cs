@@ -18,13 +18,30 @@ public static class DotEnv
     private static readonly (string Env, string Config)[] Shared =
     [
         ("JWT_KEY",        "JwtSettings:Key"),
+        ("JWT_PRIVATE_KEY", "JwtSettings:PrivateKey"),
+        ("JWT_PRIVATE_KEY_PATH", "JwtSettings:PrivateKeyPath"),
+        ("JWT_PUBLIC_KEY", "JwtSettings:PublicKey"),
+        ("JWT_PUBLIC_KEY_PATH", "JwtSettings:PublicKeyPath"),
+        ("JWT_PREVIOUS_PUBLIC_KEYS", "JwtSettings:PreviousPublicKeys"),
+        ("JWT_KEY_ID",     "JwtSettings:KeyId"),
         ("JWT_ISSUER",     "JwtSettings:Issuer"),
         ("JWT_AUDIENCE",   "JwtSettings:Audience"),
         ("KAFKA_BOOTSTRAP_SERVERS", "Kafka:BootstrapServers"),
+        ("KAFKA_PARTITIONS", "Kafka:Partitions"),
+        ("KAFKA_REPLICATION_FACTOR", "Kafka:ReplicationFactor"),
+        ("OTEL_EXPORTER_OTLP_ENDPOINT", "Otel:Endpoint"),
+        ("LOG_JSON", "Logging:Json"),
+        ("OPS_API_KEY", "Ops:ApiKey"),
+        ("OUTBOX_PUBLISHED_RETENTION_DAYS", "Outbox:PublishedRetentionDays"),
+        ("OUTBOX_DEAD_LETTER_RETENTION_DAYS", "Outbox:DeadLetterRetentionDays"),
+        ("CORS_ALLOWED_ORIGINS", "Cors:AllowedOrigins"),
+        ("RATE_LIMIT_PERMIT", "RateLimiting:PermitLimit"),
+        ("RATE_LIMIT_AUTH_PERMIT", "RateLimiting:AuthPermitLimit"),
         ("ADMIN_STEAM_IDS", "Admin:SteamIds"),
-        ("HUNTER_API_KEY", "Hunter:ApiKey"),
         ("STEAM_REALM",      "Steam:Realm"),
         ("STEAM_RETURN_URL", "Steam:ReturnUrl"),
+        ("FRONTEND_CALLBACK_URL", "Frontend:CallbackUrl"),
+        ("MIGRATE_ON_STARTUP", "MigrateOnStartup"),
     ];
 
     /// <summary>

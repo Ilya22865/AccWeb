@@ -1,0 +1,74 @@
+groups:
+  - name: accweb
+    rules:
+      - alert: AccWebCollectorDown
+        expr: up{job="otel-collector"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OTel Collector недоступен"
+          description: "Приложения не отправляют метрики и трейсы уже 2 минуты."
+
+      - alert: AccWebHigh5xxRate
+        expr: |
+          (
+            sum by (service_name) (rate(accweb_http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service_name) (rate(accweb_http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Много 5xx в {{ $labels.service_name }}"
+          description: "Доля 5xx выше 5% в течение 5 минут."
+
+      - alert: AccWebSlowRequests
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service_name) (rate(accweb_http_request_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Медленные запросы в {{ $labels.service_name }}"
+          description: "p95 времени ответа выше 1 секунды в течение 10 минут."
+
+      - alert: AccWebOutboxPending
+        expr: max by (service_name) (accweb_outbox_pending) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox копится в {{ $labels.service_name }}"
+          description: "В очереди outbox больше 100 неопубликованных сообщений 10 минут."
+
+      - alert: AccWebOutboxStuck
+        expr: max by (service_name) (accweb_outbox_oldest_pending_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox не публикуется в {{ $labels.service_name }}"
+          description: "Самое старое неопубликованное сообщение ждёт больше 5 минут."
+
+      - alert: AccWebOutboxDeadLetters
+        expr: increase(accweb_outbox_dead_lettered_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Новые dead-letter в outbox {{ $labels.service_name }}"
+          description: "За последние 15 минут появились сообщения, исчерпавшие попытки."
+
+      - alert: AccWebKafkaDeadLetters
+        expr: increase(accweb_kafka_dead_lettered_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Новые dead-letter в Kafka {{ $labels.service_name }}"
+          description: "Consumer не смог обработать сообщение и отправил его в DLQ."

@@ -6,5 +6,6 @@ public record UserRegisteredEvent(
     string SteamId,
     string NickName,
     string? AvatarUrl,
-    string? Email
+    string? Email,
+    int SchemaVersion = 1
 );

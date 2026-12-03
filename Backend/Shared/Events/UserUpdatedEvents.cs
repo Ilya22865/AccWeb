@@ -8,5 +8,6 @@ public record UserUpdatedEvent(
     int AuthUserId,
     string SteamId,
     string NickName,
-    string? AvatarUrl
+    string? AvatarUrl,
+    int SchemaVersion = 1
 );

@@ -49,6 +49,18 @@ public class Driver : BaseEntity
         };
     }
 
+    /// <summary>
+    /// Обновляет данные, источником истины для которых является Steam.
+    /// Нужно и для обычного user.updated, и для «дозаполнения» заглушки,
+    /// созданной событием race.finished, пришедшим раньше user.registered.
+    /// </summary>
+    public void ApplySteamProfile(string steamId, string nickName, string? avatarUrl)
+    {
+        SteamId = steamId;
+        NickName = nickName;
+        AvatarUrl = avatarUrl;
+    }
+
     private static DriverRank CalculateRank(int rating, int racesCount)
     {
         if (racesCount < RookieRacesThreshold)

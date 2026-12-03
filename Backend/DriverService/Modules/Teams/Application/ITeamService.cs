@@ -59,6 +59,17 @@ public interface ITeamService
         int authUserId,
         CancellationToken ct = default
     );
+    Task<IReadOnlyList<SentInvitationResponse>> GetSentInvitationsAsync(
+        int teamId,
+        int authUserId,
+        CancellationToken ct = default
+    );
+    Task CancelInvitationAsync(
+        int teamId,
+        int invitationId,
+        int authUserId,
+        CancellationToken ct = default
+    );
     Task<IReadOnlyList<MyInvitationResponse>> GetMyInvitationsAsync(
         int authUserId,
         CancellationToken ct = default

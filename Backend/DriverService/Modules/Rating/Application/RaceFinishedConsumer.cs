@@ -1,5 +1,6 @@
 using DriverService.Modules.Drivers.Domain;
 using DriverService.Modules.Drivers.Infrastructure;
+using DriverService.Modules.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Shared.Events;
 using Shared.Kafka;
@@ -28,28 +29,58 @@ public class RaceFinishedConsumer : KafkaConsumerBase<RaceFinishedEvent>
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        foreach (var participant in @event.Participants)
+        // Событие могут доставить повторно (at-least-once): гонку считаем только один раз.
+        if (await db.RatingHistories.AnyAsync(h => h.RaceId == @event.RaceId, ct))
         {
-            var driver = await db.Drivers.FirstOrDefaultAsync(d => d.AuthUserId == participant.AuthUserId, ct);
+            Logger.LogInformation("Гонка {RaceId} уже учтена в рейтинге — пропускаю", @event.RaceId);
+            return;
+        }
 
-            var rivalRatings = @event.Participants
+        var participants = await ValidateAgainstEntriesAsync(db, @event, ct);
+
+        var ids = participants.Select(p => p.AuthUserId).Distinct().ToList();
+        var drivers = await db
+            .Drivers.Where(d => ids.Contains(d.AuthUserId))
+            .ToDictionaryAsync(d => d.AuthUserId, ct);
+
+        // race.finished может прийти раньше user.registered. Создаём заглушку,
+        // чтобы рейтинг за гонку не потерялся; UserRegisteredConsumer потом
+        // дозаполнит SteamId/ник/аватар, не трогая рейтинг.
+        foreach (var authUserId in ids.Where(id => !drivers.ContainsKey(id)))
+        {
+            var stub = Driver.Create(
+                authUserId,
+                $"pending:{authUserId}",
+                $"Driver #{authUserId}",
+                null
+            );
+            db.Drivers.Add(stub);
+            drivers[authUserId] = stub;
+            Logger.LogWarning(
+                "Профиль AuthUserId={AuthUserId} ещё не создан — создана заглушка для гонки {RaceId}",
+                authUserId,
+                @event.RaceId
+            );
+        }
+
+        // Рейтинги берём из собственной БД и фиксируем до начала пересчёта,
+        // чтобы изменение одного пилота не влияло на расчёт остальных.
+        var ratingsBefore = drivers.ToDictionary(kv => kv.Key, kv => kv.Value.Rating);
+
+        foreach (var participant in participants)
+        {
+            var driver = drivers[participant.AuthUserId];
+
+            // Пилот без профиля считается соперником с рейтингом по умолчанию,
+            // иначе места впереди него искажали бы расчёт.
+            var rivalRatings = participants
                 .Where(p => p.AuthUserId != participant.AuthUserId)
-                .Select(p => p.Rating)
+                .Select(p =>
+                    ratingsBefore.TryGetValue(p.AuthUserId, out var r) ? r : Driver.DefaultRating
+                )
                 .ToArray();
 
-            if (driver is null)
-            {
-                // Профиля нет: событие user.registered потерялось или придёт позже.
-                // Создать Driver здесь нельзя — неизвестны SteamId/NickName, а SteamId обязателен.
-                Logger.LogWarning(
-                    "Driver AuthUserId={AuthUserId} не найден — пропускаю участника гонки {RaceId}",
-                    participant.AuthUserId,
-                    @event.RaceId
-                );
-                continue;
-            }
-
-            var myRating = driver.Rating;
+            var myRating = ratingsBefore[participant.AuthUserId];
             var delta = CalculateRatingDelta(myRating, rivalRatings, participant.Position);
 
             driver.Rating += delta;
@@ -68,9 +99,93 @@ public class RaceFinishedConsumer : KafkaConsumerBase<RaceFinishedEvent>
                 RatingDelta = delta,
                 CreatedAt = DateTime.UtcNow
             });
+
+            db.Notifications.Add(Notification.Create(
+                driver.Id,
+                NotificationType.RaceFinished,
+                "Гонка завершена",
+                $"Вы финишировали на месте {participant.Position}. Рейтинг: {myRating} → {driver.Rating} ({delta:+#;-#;0})",
+                teamId: participant.TeamId,
+                raceId: @event.RaceId
+            ));
         }
 
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Результаты должны соответствовать заявкам на гонку. Если заявок нет,
+    /// гонка считается ручной/легаси и результаты принимаются как есть.
+    /// Несоответствие — ошибка контракта: событие уходит в DLQ, а не начисляет
+    /// рейтинг произвольным пользователям.
+    /// </summary>
+    private async Task<List<Participant>> ValidateAgainstEntriesAsync(
+        AppDbContext db,
+        RaceFinishedEvent @event,
+        CancellationToken ct
+    )
+    {
+        var raceId = @event.RaceId;
+        var duplicate = @event
+            .Participants.GroupBy(p => p.AuthUserId)
+            .FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+            throw new InvalidOperationException(
+                $"Race {raceId} contains duplicate participant AuthUserId={duplicate.Key}"
+            );
+
+        var invalidPosition = @event.Participants.FirstOrDefault(p => p.Position < 1);
+        if (invalidPosition is not null)
+            throw new InvalidOperationException(
+                $"Race {raceId} contains invalid position {invalidPosition.Position} for AuthUserId={invalidPosition.AuthUserId}"
+            );
+
+        var duplicatePosition = @event
+            .Participants.GroupBy(p => p.Position)
+            .FirstOrDefault(g => g.Count() > 1);
+        if (duplicatePosition is not null)
+            throw new InvalidOperationException(
+                $"Race {raceId} contains duplicate position {duplicatePosition.Key}"
+            );
+
+        var entries = await db
+            .TeamEntryDrivers.Where(d => d.RaceId == @event.RaceId)
+            .Select(d => new { d.Driver.AuthUserId, d.TeamEntry.TeamId })
+            .ToListAsync(ct);
+
+        if (entries.Count == 0)
+        {
+            Logger.LogInformation(
+                "У гонки {RaceId} нет заявок — результаты считаются ручными",
+                @event.RaceId
+            );
+            return @event.Participants;
+        }
+
+        var allowed = entries
+            .GroupBy(e => e.AuthUserId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.TeamId).ToHashSet());
+
+        var invalid = @event
+            .Participants.Where(p =>
+                !allowed.TryGetValue(p.AuthUserId, out var teams)
+                || (p.TeamId > 0 && !teams.Contains(p.TeamId))
+            )
+            .ToList();
+
+        if (invalid.Count > 0)
+        {
+            Logger.LogError(
+                "Гонка {RaceId}: результаты содержат пилотов вне заявок: {Participants}",
+                @event.RaceId,
+                string.Join(", ", invalid.Select(p => $"{p.AuthUserId}/team {p.TeamId}"))
+            );
+            throw new InvalidOperationException(
+                $"Race results for race {raceId} contain participants without a matching entry"
+            );
+        }
+
+        return @event.Participants;
     }
 
     private static int CalculateRatingDelta(int myRating, int[] rivalRatings, int actualPosition, int k = 25)

@@ -19,6 +19,7 @@ public record TeamMemberResponse(
     int DriverId,
     string NickName,
     string? FullName,
+    string? Country,
     string? AvatarUrl,
     int Rating,
     TeamRole Role,
@@ -43,7 +44,18 @@ public record MyInvitationResponse(
     string? TeamAvatarUrl,
     int InvitedByDriverId,
     string InvitedByNickName,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? ExpiresAt
+);
+
+public record SentInvitationResponse(
+    int Id,
+    int InvitedDriverId,
+    string InvitedNickName,
+    TeamInvitationStatus Status,
+    DateTime CreatedAt,
+    DateTime? ExpiresAt,
+    DateTime? RespondedAt
 );
 
 public class CreateTeamRequest
@@ -93,6 +105,7 @@ public record TeamEntryDriverResponse(
     int DriverId,
     string NickName,
     string? FullName,
+    string? Country,
     string? AvatarUrl,
     int Rating
 );
