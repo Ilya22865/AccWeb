@@ -5,7 +5,7 @@
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:19
     container_name: accweb-postgres
     restart: unless-stopped
     environment:
