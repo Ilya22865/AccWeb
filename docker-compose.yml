@@ -65,7 +65,7 @@ services:
   # в OTEL_EXPORTER_OTLP_ENDPOINT (.env) или в окружении перед запуском.
   # Grafana: http://127.0.0.1:3000, Prometheus: http://127.0.0.1:9090.
   tempo:
-    image: grafana/tempo:2.10.10
+    image: grafana/tempo:3.1.1
     container_name: accweb-tempo
     restart: unless-stopped
     profiles: ["monitoring"]
